@@ -8,7 +8,8 @@ import {
   type TabListProps,
 } from 'expo-router/ui';
 import type { ComponentProps } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CraveLogo } from '@/components/crave/crave-logo';
 import { CraveColors } from '@/constants/crave';
@@ -40,24 +41,46 @@ export default function AppTabs() {
 type TabButtonProps = Omit<TabTriggerSlotProps, 'ref'> & Pick<ComponentProps<typeof Pressable>, 'ref'>;
 
 export function TabButton({ children, isFocused, ...props }: TabButtonProps) {
+  const { width } = useWindowDimensions();
+  const isCompact = width < 460;
+
   return (
     <Pressable {...props} style={({ pressed }) => pressed && styles.pressed}>
-      <View style={[styles.tabButtonView, isFocused && styles.tabButtonSelected]}>
-        <Text style={[styles.tabLabel, isFocused && styles.tabLabelSelected]}>{children}</Text>
+      <View
+        style={[
+          styles.tabButtonView,
+          isCompact && styles.tabButtonCompact,
+          isFocused && styles.tabButtonSelected,
+        ]}>
+        <Text
+          style={[
+            styles.tabLabel,
+            isCompact && styles.tabLabelCompact,
+            isFocused && styles.tabLabelSelected,
+          ]}>
+          {children}
+        </Text>
       </View>
     </Pressable>
   );
 }
 
 export function CustomTabList(props: TabListProps) {
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const isCompact = width < 460;
+  const bottomOffset = Math.max(insets.bottom, 14);
+
   return (
-    <View {...props} style={styles.tabListContainer}>
-      <View style={styles.innerContainer}>
-        <View style={styles.brandRow}>
-          <CraveLogo size={24} variant="badge" />
-          <Text style={styles.brandText}>Crave</Text>
-        </View>
-        <View style={styles.linksRow}>{props.children}</View>
+    <View {...props} style={[styles.tabListContainer, { bottom: bottomOffset }]}>
+      <View style={[styles.innerContainer, isCompact && styles.innerContainerCompact]}>
+        {!isCompact && (
+          <View style={styles.brandRow}>
+            <CraveLogo size={24} variant="badge" />
+            <Text style={styles.brandText}>Crave</Text>
+          </View>
+        )}
+        <View style={[styles.linksRow, isCompact && styles.linksRowCompact]}>{props.children}</View>
       </View>
     </View>
   );
@@ -88,6 +111,11 @@ const styles = StyleSheet.create({
     boxShadow: '0px 8px 24px rgba(21, 40, 29, 0.12), inset 0px 1px 0px rgba(255, 255, 255, 0.9)',
     backdropFilter: 'blur(20px) saturate(180%)',
   } as Record<string, unknown>,
+  innerContainerCompact: {
+    justifyContent: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+  },
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -103,6 +131,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
   },
+  linksRowCompact: {
+    flex: 1,
+    justifyContent: 'space-around',
+    gap: 4,
+  },
   pressed: {
     opacity: 0.78,
   },
@@ -112,6 +145,10 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     backgroundColor: 'rgba(255, 255, 255, 0.5)',
   },
+  tabButtonCompact: {
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+  },
   tabButtonSelected: {
     backgroundColor: CraveColors.greenPale,
   },
@@ -119,6 +156,9 @@ const styles = StyleSheet.create({
     color: CraveColors.muted,
     fontSize: 12.5,
     fontWeight: '700',
+  },
+  tabLabelCompact: {
+    fontSize: 12,
   },
   tabLabelSelected: {
     color: CraveColors.green,
