@@ -47,7 +47,7 @@ export default function FavouritesScreen() {
         <ScreenHeader
           title="Favourites"
           subtitle="Your saved kitchens & signature dishes"
-          fallbackRoute="/index"
+          fallbackRoute="/"
           rightSlot={<CartButton variant="pale" />}
         />
 

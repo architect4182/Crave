@@ -55,7 +55,7 @@ export default function OrderTrackingScreen() {
       <SafeAreaView edges={['top']} style={styles.safeArea}>
         <StatusBar style="dark" />
         <View style={styles.page}>
-          <ScreenHeader title="Order Tracking" fallbackRoute="/index" />
+          <ScreenHeader title="Order Tracking" fallbackRoute="/" />
           <View style={styles.emptyWrap}>
             <EmptyState
               title="Order not found"
@@ -81,7 +81,7 @@ export default function OrderTrackingScreen() {
         <ScreenHeader
           title={`Order #${order.id}`}
           subtitle={order.createdAtLabel}
-          fallbackRoute="/index"
+          fallbackRoute="/"
         />
 
         <ScrollView

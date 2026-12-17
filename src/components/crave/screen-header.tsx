@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -10,7 +10,7 @@ type ScreenHeaderProps = {
   subtitle?: string;
   showBack?: boolean;
   onBack?: () => void;
-  fallbackRoute?: '/index' | '/explore';
+  fallbackRoute?: Href;
   rightSlot?: ReactNode;
 };
 
@@ -19,7 +19,7 @@ export function ScreenHeader({
   subtitle,
   showBack = true,
   onBack,
-  fallbackRoute = '/index',
+  fallbackRoute = '/' as Href,
   rightSlot,
 }: ScreenHeaderProps) {
   function handleBack() {

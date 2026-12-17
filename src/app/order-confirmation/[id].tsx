@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SymbolView } from 'expo-symbols';
 import { useEffect } from 'react';
@@ -49,7 +49,7 @@ export default function OrderConfirmationScreen() {
             iosIcon="bag"
             androidIcon="receipt_long"
             ctaLabel="Back to Home"
-            onCtaPress={() => router.replace('/index')}
+            onCtaPress={() => router.replace('/' as Href)}
           />
         </View>
       </SafeAreaView>
@@ -149,7 +149,7 @@ export default function OrderConfirmationScreen() {
             <PrimaryButton
               label="Back to Home"
               variant="secondary"
-              onPress={() => router.replace('/index')}
+              onPress={() => router.replace('/' as Href)}
             />
           </View>
         </View>
