@@ -97,7 +97,11 @@ export default function RootLayoutWeb() {
 
   return (
     <WebSafeAreaBridge isEmbedded={isEmbedded}>
-      <View style={showPreview ? styles.hiddenApp : styles.visibleApp}>
+      <View
+        style={[
+          styles.visibleApp,
+          showPreview && ({ display: 'none' } as unknown as { display: 'none' }),
+        ]}>
         <ThemeProvider value={CraveTheme}>
           <CraveProvider>
             <AnimatedSplashOverlay />
@@ -134,8 +138,5 @@ export default function RootLayoutWeb() {
 const styles = StyleSheet.create({
   visibleApp: {
     flex: 1,
-  },
-  hiddenApp: {
-    display: 'none',
   },
 });

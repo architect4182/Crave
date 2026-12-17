@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -49,7 +49,7 @@ export function RestaurantCard({
     return (
       <Animated.View style={cardAnimatedStyle}>
         <Pressable
-          accessibilityRole="button"
+          accessibilityRole={Platform.OS === 'web' ? undefined : 'button'}
           accessibilityLabel={`${restaurant.name}, ${restaurant.cuisine}, rated ${restaurant.rating} from ${restaurant.reviewCount} reviews`}
           onPress={() => onPress?.(restaurant)}
           onPressIn={() => {
@@ -225,7 +225,7 @@ export function RestaurantCard({
   if (onPress) {
     return (
       <Pressable
-        accessibilityRole="button"
+        accessibilityRole={Platform.OS === 'web' ? undefined : 'button'}
         onPress={() => onPress(restaurant)}
         style={({ pressed }) => pressed && styles.compactPressed}>
         {compactCard}

@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { CraveColors } from '@/constants/crave';
 import type { MenuItem } from '@/types/restaurant';
@@ -33,7 +33,7 @@ export function FoodCard({
   if (variant === 'featured') {
     return (
       <Pressable
-        accessibilityRole="button"
+        accessibilityRole={Platform.OS === 'web' ? undefined : 'button'}
         accessibilityLabel={`${item.name}, $${item.price}`}
         onPress={onPress}
         style={({ pressed }) => [styles.featuredCard, pressed && styles.pressed]}>
@@ -138,7 +138,7 @@ export function FoodCard({
 
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole={Platform.OS === 'web' ? undefined : 'button'}
       accessibilityLabel={`${item.name}, $${item.price}`}
       onPress={onPress}
       style={({ pressed }) => [styles.rowCard, pressed && styles.pressed]}>
