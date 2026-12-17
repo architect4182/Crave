@@ -196,6 +196,7 @@ export function IPhonePreviewShell({ currentPath, onExitPreview }: IPhonePreview
   }, [iframePath, onExitPreview]);
 
   const handleCaptureScreenshot = useCallback(async () => {
+    const iframeWin = iframeRef.current?.contentWindow;
     const iframeDoc = iframeRef.current?.contentDocument;
     if (!iframeDoc?.documentElement || capturing) return;
 
@@ -203,6 +204,31 @@ export function IPhonePreviewShell({ currentPath, onExitPreview }: IPhonePreview
     setScreenshotMessage(null);
 
     try {
+      await iframeDoc.fonts?.ready;
+
+      let fontEmbedCSS = '';
+      try {
+        const fontEntry = iframeWin?.performance
+          ?.getEntriesByType('resource')
+          ?.find((entry) => entry.name.includes('MaterialSymbols'));
+        if (fontEntry?.name) {
+          const resp = await fetch(fontEntry.name);
+          if (resp.ok) {
+            const buf = await resp.arrayBuffer();
+            const bytes = new Uint8Array(buf);
+            let binary = '';
+            const chunk = 0x8000;
+            for (let i = 0; i < bytes.length; i += chunk) {
+              binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+            }
+            const b64 = btoa(binary);
+            fontEmbedCSS = `@font-face { font-family: 'MaterialSymbols_400Regular'; src: url(data:font/ttf;base64,${b64}) format('truetype'); font-weight: 400; font-style: normal; }`;
+          }
+        }
+      } catch {
+        // Fallback cleanly if font fetch fails
+      }
+
       const pixelRatio = 2;
       const targetNode = iframeDoc.body || iframeDoc.documentElement;
       const captureOpts = {
@@ -214,6 +240,7 @@ export function IPhonePreviewShell({ currentPath, onExitPreview }: IPhonePreview
         backgroundColor: CraveColors.background,
         cacheBust: false,
         includeQueryParams: true,
+        ...(fontEmbedCSS ? { fontEmbedCSS } : {}),
         fetchRequestInit: { mode: 'cors' as RequestMode, cache: 'no-cache' as RequestCache },
       };
 
@@ -451,8 +478,12 @@ const styles = StyleSheet.create({
     backgroundColor: CraveColors.green,
   },
   studioBackdrop: {
-    flex: 1,
-    minHeight: '100%' as unknown as number,
+    position: 'fixed' as unknown as 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 99998,
     backgroundColor: '#EAF0EC',
     backgroundImage: 'radial-gradient(circle at 50% 35%, #F6FAF7 0%, #E4ECE6 100%)',
   } as Record<string, unknown>,

@@ -1,10 +1,13 @@
 import { DefaultTheme, Stack, ThemeProvider, router, usePathname, type Href } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import {
   SafeAreaCornerAdaptedInsetsContext,
   SafeAreaFrameContext,
   SafeAreaInsetsContext,
+  useSafeAreaFrame,
+  useSafeAreaInsets,
 } from 'react-native-safe-area-context';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
@@ -31,10 +34,34 @@ const CraveTheme = {
 
 const IPHONE_16_PRO_INSETS = { top: 54, left: 0, right: 0, bottom: 26 };
 const IPHONE_16_PRO_FRAME = { x: 0, y: 0, width: 393, height: 852 };
-const IPHONE_16_PRO_CORNER_INSETS = {
-  vertical: IPHONE_16_PRO_INSETS,
-  horizontal: IPHONE_16_PRO_INSETS,
-};
+
+function WebSafeAreaBridge({
+  isEmbedded,
+  children,
+}: {
+  isEmbedded: boolean;
+  children: ReactNode;
+}) {
+  const parentInsets = useSafeAreaInsets();
+  const parentFrame = useSafeAreaFrame();
+
+  const insets = isEmbedded ? IPHONE_16_PRO_INSETS : parentInsets;
+  const frame = isEmbedded ? IPHONE_16_PRO_FRAME : parentFrame;
+  const cornerInsets = useMemo(
+    () => ({ vertical: insets, horizontal: insets }),
+    [insets]
+  );
+
+  return (
+    <SafeAreaFrameContext.Provider value={frame}>
+      <SafeAreaInsetsContext.Provider value={insets}>
+        <SafeAreaCornerAdaptedInsetsContext.Provider value={cornerInsets}>
+          {children}
+        </SafeAreaCornerAdaptedInsetsContext.Provider>
+      </SafeAreaInsetsContext.Provider>
+    </SafeAreaFrameContext.Provider>
+  );
+}
 
 export default function RootLayoutWeb() {
   const pathname = usePathname();
@@ -66,48 +93,49 @@ export default function RootLayoutWeb() {
     }
   }
 
-  if (isMounted && !isEmbedded && previewEnabled) {
-    return <IPhonePreviewShell currentPath={pathname} onExitPreview={exitPreview} />;
-  }
+  const showPreview = isMounted && !isEmbedded && previewEnabled;
 
-  const stackTree = (
-    <ThemeProvider value={CraveTheme}>
-      <CraveProvider>
-        <AnimatedSplashOverlay />
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            contentStyle: { backgroundColor: CraveColors.background },
-            animation: 'fade',
-            animationDuration: 220,
-          }}>
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="restaurant/[id]" />
-          <Stack.Screen name="food/[id]" />
-          <Stack.Screen name="cart" />
-          <Stack.Screen name="checkout" />
-          <Stack.Screen name="order-confirmation/[id]" />
-          <Stack.Screen name="order-tracking/[id]" />
-          <Stack.Screen name="favourites" />
-        </Stack>
-        {isMounted && !isEmbedded && (
-          <FloatingIPhonePreviewToggle onEnterPreview={enterPreview} />
-        )}
-      </CraveProvider>
-    </ThemeProvider>
+  return (
+    <WebSafeAreaBridge isEmbedded={isEmbedded}>
+      <View style={showPreview ? styles.hiddenApp : styles.visibleApp}>
+        <ThemeProvider value={CraveTheme}>
+          <CraveProvider>
+            <AnimatedSplashOverlay />
+            <Stack
+              screenOptions={{
+                headerShown: false,
+                contentStyle: { backgroundColor: CraveColors.background },
+                animation: 'fade',
+                animationDuration: 220,
+              }}>
+              <Stack.Screen name="(tabs)" />
+              <Stack.Screen name="restaurant/[id]" />
+              <Stack.Screen name="food/[id]" />
+              <Stack.Screen name="cart" />
+              <Stack.Screen name="checkout" />
+              <Stack.Screen name="order-confirmation/[id]" />
+              <Stack.Screen name="order-tracking/[id]" />
+              <Stack.Screen name="favourites" />
+            </Stack>
+            {isMounted && !isEmbedded && !showPreview && (
+              <FloatingIPhonePreviewToggle onEnterPreview={enterPreview} />
+            )}
+          </CraveProvider>
+        </ThemeProvider>
+      </View>
+
+      {showPreview && (
+        <IPhonePreviewShell currentPath={pathname} onExitPreview={exitPreview} />
+      )}
+    </WebSafeAreaBridge>
   );
-
-  if (isEmbedded) {
-    return (
-      <SafeAreaFrameContext.Provider value={IPHONE_16_PRO_FRAME}>
-        <SafeAreaInsetsContext.Provider value={IPHONE_16_PRO_INSETS}>
-          <SafeAreaCornerAdaptedInsetsContext.Provider value={IPHONE_16_PRO_CORNER_INSETS}>
-            {stackTree}
-          </SafeAreaCornerAdaptedInsetsContext.Provider>
-        </SafeAreaInsetsContext.Provider>
-      </SafeAreaFrameContext.Provider>
-    );
-  }
-
-  return stackTree;
 }
+
+const styles = StyleSheet.create({
+  visibleApp: {
+    flex: 1,
+  },
+  hiddenApp: {
+    display: 'none',
+  },
+});

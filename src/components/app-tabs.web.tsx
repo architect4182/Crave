@@ -1,4 +1,5 @@
 import type { Href } from 'expo-router';
+import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import {
   Tabs,
   TabList,
@@ -8,11 +9,13 @@ import {
   type TabListProps,
 } from 'expo-router/ui';
 import type { ComponentProps } from 'react';
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { CraveLogo } from '@/components/crave/crave-logo';
 import { CraveColors } from '@/constants/crave';
+
+type PlatformSymbol = Exclude<SymbolViewProps['name'], string>;
+type AndroidIconName = NonNullable<PlatformSymbol['android']>;
 
 export default function AppTabs() {
   return (
@@ -21,16 +24,16 @@ export default function AppTabs() {
       <TabList asChild>
         <CustomTabList>
           <TabTrigger name="index" href={'/' as Href} asChild>
-            <TabButton>Home</TabButton>
+            <TabButton icon="home">Home</TabButton>
           </TabTrigger>
           <TabTrigger name="explore" href="/explore" asChild>
-            <TabButton>Explore</TabButton>
+            <TabButton icon="explore">Explore</TabButton>
           </TabTrigger>
           <TabTrigger name="orders" href="/orders" asChild>
-            <TabButton>Orders</TabButton>
+            <TabButton icon="receipt_long">Orders</TabButton>
           </TabTrigger>
           <TabTrigger name="profile" href="/profile" asChild>
-            <TabButton>Profile</TabButton>
+            <TabButton icon="person">Profile</TabButton>
           </TabTrigger>
         </CustomTabList>
       </TabList>
@@ -38,49 +41,43 @@ export default function AppTabs() {
   );
 }
 
-type TabButtonProps = Omit<TabTriggerSlotProps, 'ref'> & Pick<ComponentProps<typeof Pressable>, 'ref'>;
+type TabButtonProps = Omit<TabTriggerSlotProps, 'ref'> &
+  Pick<ComponentProps<typeof Pressable>, 'ref'> & {
+    icon: AndroidIconName;
+  };
 
-export function TabButton({ children, isFocused, ...props }: TabButtonProps) {
-  const { width } = useWindowDimensions();
-  const isCompact = width < 460;
+export function TabButton({ children, isFocused, icon, ...props }: TabButtonProps) {
+  const color = isFocused ? CraveColors.green : '#56615A';
 
   return (
-    <Pressable {...props} style={({ pressed }) => pressed && styles.pressed}>
-      <View
-        style={[
-          styles.tabButtonView,
-          isCompact && styles.tabButtonCompact,
-          isFocused && styles.tabButtonSelected,
-        ]}>
-        <Text
-          style={[
-            styles.tabLabel,
-            isCompact && styles.tabLabelCompact,
-            isFocused && styles.tabLabelSelected,
-          ]}>
-          {children}
-        </Text>
+    <Pressable
+      {...props}
+      style={({ pressed }) => [
+        styles.tabTrigger,
+        isFocused && styles.tabTriggerFocused,
+        pressed && styles.pressed,
+      ]}>
+      <View style={styles.tabContent}>
+        <SymbolView
+          name={{ web: icon, android: icon }}
+          tintColor={color}
+          size={21}
+        />
+        <Text style={[styles.tabLabel, isFocused && styles.tabLabelSelected]}>{children}</Text>
       </View>
     </Pressable>
   );
 }
 
 export function CustomTabList(props: TabListProps) {
-  const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const isCompact = width < 460;
   const bottomOffset = Math.max(insets.bottom, 14);
 
   return (
     <View {...props} style={[styles.tabListContainer, { bottom: bottomOffset }]}>
-      <View style={[styles.innerContainer, isCompact && styles.innerContainerCompact]}>
-        {!isCompact && (
-          <View style={styles.brandRow}>
-            <CraveLogo size={24} variant="badge" />
-            <Text style={styles.brandText}>Crave</Text>
-          </View>
-        )}
-        <View style={[styles.linksRow, isCompact && styles.linksRowCompact]}>{props.children}</View>
+      <View style={styles.glassCapsule}>
+        <View style={styles.topSpecularLine} />
+        <View style={styles.linksRow}>{props.children}</View>
       </View>
     </View>
   );
@@ -95,70 +92,62 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     pointerEvents: 'box-none',
   },
-  innerContainer: {
+  glassCapsule: {
     width: '100%',
-    maxWidth: 620,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    paddingVertical: 10,
-    paddingHorizontal: 18,
-    borderRadius: 32,
+    maxWidth: 372,
+    borderRadius: 999,
+    padding: 5,
     backgroundColor: 'rgba(255, 255, 255, 0.72)',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.85)',
-    boxShadow: '0px 8px 24px rgba(21, 40, 29, 0.12), inset 0px 1px 0px rgba(255, 255, 255, 0.9)',
-    backdropFilter: 'blur(20px) saturate(180%)',
+    borderColor: 'rgba(255, 255, 255, 0.88)',
+    position: 'relative',
+    overflow: 'hidden',
+    boxShadow:
+      '0px 10px 28px rgba(18, 36, 24, 0.14), inset 0px 1.5px 0px rgba(255, 255, 255, 0.95)',
+    backdropFilter: 'blur(24px) saturate(180%)',
   } as Record<string, unknown>,
-  innerContainerCompact: {
-    justifyContent: 'center',
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-  },
-  brandRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-  },
-  brandText: {
-    color: CraveColors.green,
-    fontSize: 15,
-    fontWeight: '800',
+  topSpecularLine: {
+    position: 'absolute',
+    top: 0,
+    left: 24,
+    right: 24,
+    height: 1.5,
+    backgroundColor: 'rgba(255, 255, 255, 0.92)',
+    pointerEvents: 'none',
   },
   linksRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    justifyContent: 'space-between',
+    gap: 2,
   },
-  linksRowCompact: {
+  tabTrigger: {
     flex: 1,
-    justifyContent: 'space-around',
-    gap: 4,
+    borderRadius: 999,
+    paddingVertical: 6,
+    paddingHorizontal: 6,
+    backgroundColor: 'transparent',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tabTriggerFocused: {
+    backgroundColor: 'rgba(255, 255, 255, 0.84)',
+    boxShadow:
+      '0px 2px 10px rgba(18, 36, 24, 0.08), inset 0px 1px 0px rgba(255, 255, 255, 0.96)',
+  } as Record<string, unknown>,
+  tabContent: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
   },
   pressed: {
     opacity: 0.78,
   },
-  tabButtonView: {
-    paddingVertical: 7,
-    paddingHorizontal: 13,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255, 255, 255, 0.5)',
-  },
-  tabButtonCompact: {
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-  },
-  tabButtonSelected: {
-    backgroundColor: CraveColors.greenPale,
-  },
   tabLabel: {
-    color: CraveColors.muted,
-    fontSize: 12.5,
+    color: '#56615A',
+    fontSize: 10.5,
     fontWeight: '700',
-  },
-  tabLabelCompact: {
-    fontSize: 12,
+    letterSpacing: -0.1,
   },
   tabLabelSelected: {
     color: CraveColors.green,
