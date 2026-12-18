@@ -735,7 +735,7 @@ export default function HomeScreen() {
                     })}
                   </View>
                   <View style={styles.switchRow}>
-                    <View>
+                    <View style={styles.switchCopy}>
                       <Text style={styles.optionTitle}>Free delivery</Text>
                       <Text style={styles.optionDetail}>
                         Only show restaurants with no delivery fee
@@ -885,9 +885,12 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
+    minWidth: 0,
+    minHeight: 40,
+    paddingVertical: 0,
     color: HOME_COLORS.onSurface,
     fontSize: 14,
-    height: '100%',
+    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as Record<string, unknown>) : {}),
   },
   filterCircleBtn: {
     width: 48,
@@ -1038,8 +1041,15 @@ const styles = StyleSheet.create({
     flex: 5,
     position: 'relative',
     minHeight: 176,
+    overflow: 'hidden',
+    backgroundColor: HOME_COLORS.primaryContainer,
   },
   promoImage: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
     width: '100%',
     height: '100%',
   },
@@ -1177,9 +1187,15 @@ const styles = StyleSheet.create({
   dishImageWrap: {
     position: 'relative',
     height: 126,
+    overflow: 'hidden',
     backgroundColor: HOME_COLORS.surfaceLow,
   },
   dishImage: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
     width: '100%',
     height: '100%',
   },
@@ -1397,6 +1413,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
+  },
+  switchCopy: {
+    flex: 1,
   },
   applyButton: {
     minHeight: 48,

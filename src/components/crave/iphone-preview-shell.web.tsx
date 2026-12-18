@@ -1,6 +1,6 @@
 import * as htmlToImage from 'html-to-image';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { CraveLogo } from '@/components/crave/crave-logo';
 import { CraveColors } from '@/constants/crave';
@@ -20,6 +20,9 @@ type FloatingToggleProps = {
 };
 
 export function FloatingIPhonePreviewToggle({ onEnterPreview }: FloatingToggleProps) {
+  const { width } = useWindowDimensions();
+  if (width < 768) return null;
+
   return (
     <View style={styles.floatingAnchor} pointerEvents="box-none">
       <Pressable

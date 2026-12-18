@@ -8,8 +8,6 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { CraveColors } from '@/constants/crave';
-
 export function TabScreenTransition({ children }: { children: ReactNode }) {
   const isFocused = useIsFocused();
   const hasMountedRef = useRef(false);
@@ -50,6 +48,6 @@ export function TabScreenTransition({ children }: { children: ReactNode }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: CraveColors.background,
+    backgroundColor: '#F6FBF4',
   },
 });
