@@ -17,12 +17,12 @@ import {
 } from 'react-native';
 import Animated, {
   Easing,
+  FadeInDown,
   useAnimatedStyle,
   useSharedValue,
   withRepeat,
   withTiming,
 } from 'react-native-reanimated';
-import Animated, { FadeInDown } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CartButton } from '@/components/crave/cart-button';
@@ -120,7 +120,7 @@ export default function HomeScreen() {
       setIsRefreshing(true);
       refreshTimeoutRef.current = setTimeout(() => {
         setIsRefreshing(false);
-      }, 4300);
+      }, 4500);
     }
     return () => {
       if (refreshTimeoutRef.current) {
@@ -153,7 +153,7 @@ export default function HomeScreen() {
     setIsRefreshing(true);
     refreshTimeoutRef.current = setTimeout(() => {
       setIsRefreshing(false);
-    }, 950);
+    }, 1200);
   }
 
   const firstName = profile.name.trim().split(' ')[0] || 'Alex';
@@ -521,9 +521,7 @@ export default function HomeScreen() {
 
               {isRefreshing ? (
                 <HomeRefreshLoader />
-              ) : (
-
-              {dishPairs.length > 0 ? (
+              ) : dishPairs.length > 0 ? (
                 <View style={styles.dishGrid}>
                   {dishPairs.map((pair, rowIdx) => (
                     <View key={`row-${rowIdx}`} style={styles.dishGridRow}>
@@ -664,7 +662,6 @@ export default function HomeScreen() {
                 </View>
               ) : null}
             </View>
-              )}
 
             {/* Popular Restaurants */}
             {!isRefreshing && (

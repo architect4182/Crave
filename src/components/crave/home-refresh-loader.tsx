@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, {
+  cancelAnimation,
   Easing,
   useAnimatedStyle,
   useSharedValue,
@@ -28,32 +29,47 @@ const LOADER_COLORS = {
 
 export function HomeRefreshLoader() {
   const spin = useSharedValue(0);
-  const pulse = useSharedValue(0.55);
-  const dot1 = useSharedValue(0.35);
-  const dot2 = useSharedValue(0.35);
-  const dot3 = useSharedValue(0.35);
+  const halo = useSharedValue(0);
+  const badgeBeat = useSharedValue(1);
+  const pulse = useSharedValue(0.45);
+  const dot1 = useSharedValue(0);
+  const dot2 = useSharedValue(0);
+  const dot3 = useSharedValue(0);
   const sweep = useSharedValue(-1);
 
   useEffect(() => {
     spin.value = withRepeat(
-      withTiming(360, { duration: 1100, easing: Easing.linear }),
+      withTiming(360, { duration: 850, easing: Easing.linear }),
+      -1,
+      false
+    );
+    halo.value = withRepeat(
+      withTiming(1, { duration: 1200, easing: Easing.out(Easing.ease) }),
+      -1,
+      false
+    );
+    badgeBeat.value = withRepeat(
+      withSequence(
+        withTiming(1.08, { duration: 480, easing: Easing.inOut(Easing.ease) }),
+        withTiming(0.94, { duration: 480, easing: Easing.inOut(Easing.ease) })
+      ),
       -1,
       false
     );
     pulse.value = withRepeat(
-      withSequence(withTiming(1, { duration: 600 }), withTiming(0.52, { duration: 600 })),
+      withSequence(withTiming(0.96, { duration: 550 }), withTiming(0.42, { duration: 550 })),
       -1,
       false
     );
     dot1.value = withRepeat(
-      withSequence(withTiming(1, { duration: 360 }), withTiming(0.35, { duration: 360 })),
+      withSequence(withTiming(1, { duration: 320 }), withTiming(0, { duration: 320 })),
       -1,
       false
     );
     dot2.value = withDelay(
       140,
       withRepeat(
-        withSequence(withTiming(1, { duration: 360 }), withTiming(0.35, { duration: 360 })),
+        withSequence(withTiming(1, { duration: 320 }), withTiming(0, { duration: 320 })),
         -1,
         false
       )
@@ -61,95 +77,116 @@ export function HomeRefreshLoader() {
     dot3.value = withDelay(
       280,
       withRepeat(
-        withSequence(withTiming(1, { duration: 360 }), withTiming(0.35, { duration: 360 })),
+        withSequence(withTiming(1, { duration: 320 }), withTiming(0, { duration: 320 })),
         -1,
         false
       )
     );
     sweep.value = withRepeat(
-      withTiming(1, { duration: 1100, easing: Easing.inOut(Easing.ease) }),
+      withTiming(1, { duration: 950, easing: Easing.inOut(Easing.ease) }),
       -1,
       false
     );
-  }, [dot1, dot2, dot3, pulse, spin, sweep]);
 
-  const ringSpinStyle = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${spin.value}deg` }],
-  }));
+  return () => {
+    cancelAnimation(spin);
+    cancelAnimation(halo);
+    cancelAnimation(badgeBeat);
+    cancelAnimation(pulse);
+    cancelAnimation(dot1);
+    cancelAnimation(dot2);
+    cancelAnimation(dot3);
+    cancelAnimation(sweep);
+  };
+}, [badgeBeat, dot1, dot2, dot3, halo, pulse, spin, sweep]);
 
-  const shimmerStyle = useAnimatedStyle(() => ({
-    opacity: pulse.value,
-  }));
+const ringSpinStyle = useAnimatedStyle(() => ({
+  transform: [{ rotate: `${spin.value}deg` }],
+}));
 
-  const dot1Style = useAnimatedStyle(() => ({
-    opacity: dot1.value,
-    transform: [{ scale: 0.8 + dot1.value * 0.25 }],
-  }));
+const haloPulseStyle = useAnimatedStyle(() => ({
+  opacity: (1 - halo.value) * 0.55,
+  transform: [{ scale: 0.92 + halo.value * 0.42 }],
+}));
 
-  const dot2Style = useAnimatedStyle(() => ({
-    opacity: dot2.value,
-    transform: [{ scale: 0.8 + dot2.value * 0.25 }],
-  }));
+const badgeBeatStyle = useAnimatedStyle(() => ({
+  transform: [{ scale: badgeBeat.value }],
+}));
 
-  const dot3Style = useAnimatedStyle(() => ({
-    opacity: dot3.value,
-    transform: [{ scale: 0.8 + dot3.value * 0.25 }],
-  }));
+const shimmerStyle = useAnimatedStyle(() => ({
+  opacity: pulse.value,
+}));
 
-  const sweepStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: sweep.value * 140 }],
-  }));
+const dot1Style = useAnimatedStyle(() => ({
+  opacity: 0.35 + dot1.value * 0.65,
+  transform: [{ translateY: -dot1.value * 4 }, { scale: 0.85 + dot1.value * 0.25 }],
+}));
 
-  return (
-    <View style={styles.wrap} accessibilityLabel="Refreshing Home feed">
-      {/* Animated Botanical Status Card */}
-      <View style={styles.bannerCard}>
-        <View style={styles.spinnerWrap}>
-          <Animated.View style={[styles.spinnerArc, ringSpinStyle]} />
-          <View style={styles.logoCenterBadge}>
+const dot2Style = useAnimatedStyle(() => ({
+  opacity: 0.35 + dot2.value * 0.65,
+  transform: [{ translateY: -dot2.value * 4 }, { scale: 0.85 + dot2.value * 0.25 }],
+}));
+
+const dot3Style = useAnimatedStyle(() => ({
+  opacity: 0.35 + dot3.value * 0.65,
+  transform: [{ translateY: -dot3.value * 4 }, { scale: 0.85 + dot3.value * 0.25 }],
+}));
+
+const sweepStyle = useAnimatedStyle(() => ({
+  transform: [{ translateX: sweep.value * 145 }],
+}));
+
+return (
+  <View style={styles.wrap} accessibilityLabel="Refreshing Home feed">
+    {/* Animated Botanical Status Card */}
+    <View style={styles.bannerCard}>
+      <View style={styles.spinnerWrap}>
+        <Animated.View style={[styles.spinnerHalo, haloPulseStyle]} />
+        <Animated.View style={[styles.spinnerArc, ringSpinStyle]} />
+          <Animated.View style={[styles.logoCenterBadge, badgeBeatStyle]}>
             <CraveLogo size={17} variant="white" />
-          </View>
-        </View>
-
-        <View style={styles.bannerCopy}>
-          <Text style={styles.bannerTitle}>Refreshing fresh picks</Text>
-          <Text style={styles.bannerSub}>Checking kitchens & specials near you</Text>
-          <View style={styles.progressTrack}>
-            <Animated.View style={[styles.progressThumb, sweepStyle]} />
-          </View>
-        </View>
-
-        <View style={styles.dotsRow}>
-          <Animated.View style={[styles.dot, dot1Style]} />
-          <Animated.View style={[styles.dot, dot2Style]} />
-          <Animated.View style={[styles.dot, dot3Style]} />
-        </View>
-      </View>
-
-      {/* Shimmering 2-Column Dish Bento Skeletons */}
-      <View style={styles.dishGrid}>
-        {[0, 1].map((row) => (
-          <View key={row} style={styles.dishRow}>
-            {[0, 1].map((col) => (
-              <Animated.View key={col} style={[styles.dishSkeletonCard, shimmerStyle]}>
-                <View style={styles.dishSkeletonImg} />
-                <View style={styles.dishSkeletonBody}>
-                  <View style={styles.barTitle} />
-                  <View style={styles.barSub} />
-                  <View style={styles.dishSkeletonFooter}>
-                    <View style={styles.barPrice} />
-                    <View style={styles.circleBtn} />
-                  </View>
-                </View>
-              </Animated.View>
-            ))}
-          </View>
-        ))}
-      </View>
-
-      {/* Restaurant Skeletons */}
-      <RestaurantSkeletonList count={2} />
+      </Animated.View>
     </View>
+
+    <View style={styles.bannerCopy}>
+      <Text style={styles.bannerTitle}>Refreshing fresh picks</Text>
+      <Text style={styles.bannerSub}>Checking kitchens & specials near you</Text>
+      <View style={styles.progressTrack}>
+        <Animated.View style={[styles.progressThumb, sweepStyle]} />
+      </View>
+    </View>
+
+    <View style={styles.dotsRow}>
+      <Animated.View style={[styles.dot, dot1Style]} />
+      <Animated.View style={[styles.dot, dot2Style]} />
+      <Animated.View style={[styles.dot, dot3Style]} />
+    </View>
+  </View>
+
+      {/* Shimmering 2-Column Dish Bento Skeletons */ }
+<View style={styles.dishGrid}>
+  {[0, 1].map((row) => (
+    <View key={row} style={styles.dishRow}>
+      {[0, 1].map((col) => (
+        <Animated.View key={col} style={[styles.dishSkeletonCard, shimmerStyle]}>
+          <View style={styles.dishSkeletonImg} />
+          <View style={styles.dishSkeletonBody}>
+            <View style={styles.barTitle} />
+            <View style={styles.barSub} />
+            <View style={styles.dishSkeletonFooter}>
+              <View style={styles.barPrice} />
+              <View style={styles.circleBtn} />
+            </View>
+          </View>
+        </Animated.View>
+      ))}
+    </View>
+  ))}
+</View>
+
+{/* Restaurant Skeletons */ }
+<RestaurantSkeletonList count={2} />
+    </View >
   );
 }
 
@@ -173,18 +210,25 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   spinnerWrap: {
-    width: 42,
-    height: 42,
+    width: 46,
+    height: 46,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
   },
+  spinnerHalo: {
+    position: 'absolute',
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: LOADER_COLORS.primarySoft,
+  },
   spinnerArc: {
     position: 'absolute',
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    borderWidth: 2.5,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 3,
     borderColor: LOADER_COLORS.primarySoft,
     borderTopColor: LOADER_COLORS.primary,
     borderRightColor: LOADER_COLORS.primary,
