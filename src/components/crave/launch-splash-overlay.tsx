@@ -3,10 +3,12 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, StyleSheet, Text, View } from 'react-native';
 import Animated, {
+  cancelAnimation,
   Easing,
   useAnimatedStyle,
   useSharedValue,
   withDelay,
+  withRepeat,
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
@@ -71,18 +73,52 @@ export function LaunchSplashOverlay() {
 
         const easeOut = Easing.bezier(0.2, 0, 0, 1);
 
-        outerRingScale.value = withDelay(100, withTiming(1, { duration: 1400, easing: easeOut }));
-        outerRingOpacity.value = withDelay(100, withTiming(1, { duration: 600, easing: easeOut }));
-
-        innerRingScale.value = withDelay(250, withTiming(1, { duration: 1200, easing: easeOut }));
-        innerRingOpacity.value = withDelay(250, withTiming(1, { duration: 550, easing: easeOut }));
-
-        emblemOpacity.value = withDelay(180, withTiming(1, { duration: 400, easing: easeOut }));
-        emblemScale.value = withDelay(
-          180,
+        outerRingScale.value = withDelay(
+          100,
           withSequence(
-            withTiming(1.06, { duration: 580, easing: easeOut }),
-            withTiming(1, { duration: 320, easing: easeOut })
+            withTiming(1, { duration: 900, easing: easeOut }),
+            withRepeat(
+              withSequence(
+                withTiming(1.06, { duration: 850, easing: Easing.inOut(Easing.ease) }),
+                withTiming(0.95, { duration: 850, easing: Easing.inOut(Easing.ease) })
+              ),
+              -1,
+              false
+            )
+          )
+        );
+        outerRingOpacity.value = withDelay(100, withTiming(1, { duration: 500, easing: easeOut }));
+
+        innerRingScale.value = withDelay(
+          220,
+          withSequence(
+            withTiming(1, { duration: 800, easing: easeOut }),
+            withRepeat(
+              withSequence(
+                withTiming(0.94, { duration: 750, easing: Easing.inOut(Easing.ease) }),
+                withTiming(1.05, { duration: 750, easing: Easing.inOut(Easing.ease) })
+              ),
+              -1,
+              false
+            )
+          )
+        );
+        innerRingOpacity.value = withDelay(220, withTiming(1, { duration: 480, easing: easeOut }));
+
+        emblemOpacity.value = withDelay(150, withTiming(1, { duration: 380, easing: easeOut }));
+        emblemScale.value = withDelay(
+          150,
+          withSequence(
+            withTiming(1.08, { duration: 480, easing: easeOut }),
+            withTiming(1, { duration: 280, easing: easeOut }),
+            withRepeat(
+              withSequence(
+                withTiming(1.04, { duration: 700, easing: Easing.inOut(Easing.ease) }),
+                withTiming(0.97, { duration: 700, easing: Easing.inOut(Easing.ease) })
+              ),
+              -1,
+              false
+            )
           )
         );
         emblemRotate.value = withDelay(
@@ -93,16 +129,16 @@ export function LaunchSplashOverlay() {
           )
         );
 
-        wordmarkOpacity.value = withDelay(750, withTiming(1, { duration: 700, easing: easeOut }));
+        wordmarkOpacity.value = withDelay(450, withTiming(1, { duration: 550, easing: easeOut }));
         wordmarkTranslateY.value = withDelay(
-          750,
-          withTiming(0, { duration: 700, easing: easeOut })
+          450,
+          withTiming(0, { duration: 550, easing: easeOut })
         );
 
-        taglineOpacity.value = withDelay(1050, withTiming(1, { duration: 700, easing: easeOut }));
+        taglineOpacity.value = withDelay(700, withTiming(1, { duration: 550, easing: easeOut }));
         taglineTranslateY.value = withDelay(
-          1050,
-          withTiming(0, { duration: 700, easing: easeOut })
+          700,
+          withTiming(0, { duration: 550, easing: easeOut })
         );
 
         progressFraction.value = withTiming(1, {
@@ -129,6 +165,9 @@ export function LaunchSplashOverlay() {
       mounted = false;
       clearTimeout(fadeTimer);
       clearTimeout(dismissTimer);
+      cancelAnimation(outerRingScale);
+      cancelAnimation(innerRingScale);
+      cancelAnimation(emblemScale);
     };
   }, [
     containerOpacity,

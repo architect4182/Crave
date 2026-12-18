@@ -120,7 +120,7 @@ export default function HomeScreen() {
       setIsRefreshing(true);
       refreshTimeoutRef.current = setTimeout(() => {
         setIsRefreshing(false);
-      }, 4500);
+      }, 4900);
     }
     return () => {
       if (refreshTimeoutRef.current) {
@@ -153,7 +153,7 @@ export default function HomeScreen() {
     setIsRefreshing(true);
     refreshTimeoutRef.current = setTimeout(() => {
       setIsRefreshing(false);
-    }, 1200);
+    }, 1800);
   }
 
   const firstName = profile.name.trim().split(' ')[0] || 'Alex';
@@ -339,14 +339,33 @@ export default function HomeScreen() {
             <View style={styles.sectionBlock}>
               <View style={styles.sectionHeading}>
                 <Text style={styles.sectionTitle}>Explore categories</Text>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => router.navigate('/explore')}
-                  hitSlop={6}>
-                  <Text style={styles.seeAllLink}>See all</Text>
-                </Pressable>
+                <View style={styles.sectionActions}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Refresh home feed"
+                    onPress={handleRefresh}
+                    hitSlop={6}
+                    style={({ pressed }) => [styles.refreshIconBtn, pressed && styles.pressed]}>
+                    <Animated.View style={refreshIconStyle}>
+                      <SymbolView
+                        name={{ ios: 'arrow.clockwise', android: 'refresh', web: 'refresh' }}
+                        tintColor={HOME_COLORS.primary}
+                        size={14}
+                      />
+                    </Animated.View>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => router.navigate('/explore')}
+                    hitSlop={6}>
+                    <Text style={styles.seeAllLink}>See all</Text>
+                  </Pressable>
+                </View>
               </View>
 
+              {isRefreshing ? (
+                <HomeRefreshLoader />
+              ) : (
               <View style={styles.categoryPillGrid}>
                 {CATEGORY_OPTIONS.map((option) => {
                   const selected = option.id === category;
@@ -379,8 +398,11 @@ export default function HomeScreen() {
                   );
                 })}
               </View>
+              )}
             </View>
 
+            {!isRefreshing && (
+            <>
             {/* Editorial Bento Promo Card */}
             <Animated.View entering={FadeInDown.duration(360)} style={styles.promoCard}>
               <View style={styles.promoCopyCol}>
@@ -495,33 +517,15 @@ export default function HomeScreen() {
                   <Text style={styles.dishesTitle}>Recommended dishes</Text>
                   <Text style={styles.sectionCaption}>Chef picks & local favourites</Text>
                 </View>
-                <View style={styles.sectionActions}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Refresh home feed"
-                    onPress={handleRefresh}
-                    hitSlop={6}
-                    style={({ pressed }) => [styles.refreshIconBtn, pressed && styles.pressed]}>
-                    <Animated.View style={refreshIconStyle}>
-                      <SymbolView
-                        name={{ ios: 'arrow.clockwise', android: 'refresh', web: 'refresh' }}
-                        tintColor={HOME_COLORS.primary}
-                        size={14}
-                      />
-                    </Animated.View>
-                  </Pressable>
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => router.push('/favourites')}
-                    hitSlop={6}>
-                    <Text style={styles.seeAllLink}>Favourites</Text>
-                  </Pressable>
-                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => router.push('/favourites')}
+                  hitSlop={6}>
+                  <Text style={styles.seeAllLink}>Favourites</Text>
+                </Pressable>
               </View>
 
-              {isRefreshing ? (
-                <HomeRefreshLoader />
-              ) : dishPairs.length > 0 ? (
+              {dishPairs.length > 0 ? (
                 <View style={styles.dishGrid}>
                   {dishPairs.map((pair, rowIdx) => (
                     <View key={`row-${rowIdx}`} style={styles.dishGridRow}>
@@ -664,7 +668,6 @@ export default function HomeScreen() {
             </View>
 
             {/* Popular Restaurants */}
-            {!isRefreshing && (
             <View
               onLayout={(event) => setRestaurantsOffset(event.nativeEvent.layout.y)}
               style={styles.sectionBlock}>
@@ -713,6 +716,7 @@ export default function HomeScreen() {
                 </View>
               )}
             </View>
+            </>
             )}
           </View>
         </ScrollView>
