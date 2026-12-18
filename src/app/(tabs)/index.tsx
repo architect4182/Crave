@@ -1,40 +1,76 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { SymbolView } from 'expo-symbols';
+import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { type ComponentRef, useMemo, useRef, useState } from 'react';
 import {
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Switch,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CartButton } from '@/components/crave/cart-button';
-import { CategoryChips, type ChipOption } from '@/components/crave/category-chips';
-import { CraveLogo } from '@/components/crave/crave-logo';
 import { EmptyState } from '@/components/crave/empty-state';
-import { FoodCard } from '@/components/crave/food-card';
 import { RestaurantCard } from '@/components/crave/restaurant-card';
-import { SearchBar } from '@/components/crave/search-bar';
 import { TabScreenTransition } from '@/components/crave/tab-screen-transition';
 import { CraveColors } from '@/constants/crave';
 import { useCrave } from '@/context/crave-context';
 import { allMenuItems, restaurants } from '@/data/restaurants';
 import type { RestaurantCategory, RestaurantSort } from '@/types/restaurant';
 
-const CATEGORY_OPTIONS: ChipOption<'All' | RestaurantCategory>[] = [
+type PlatformSymbol = Exclude<SymbolViewProps['name'], string>;
+
+const HOME_COLORS = {
+  primary: '#00633A',
+  primaryContainer: '#1B7D4E',
+  onPrimaryContainer: '#C3FFD6',
+  primarySoft: '#C1FFD4',
+  inversePrimary: '#7ED9A2',
+  secondary: '#865300',
+  secondaryContainer: '#FDAA3B',
+  onSecondaryContainer: '#472A00',
+  secondarySoft: '#FFEEDF',
+  background: '#F6FBF4',
+  surfaceLowest: '#FFFFFF',
+  surfaceLow: '#F0F5EE',
+  onSurface: '#181D19',
+  onSurfaceVariant: '#3F4941',
+  outlineBorder: 'rgba(190, 201, 191, 0.65)',
+  inverseSurface: '#2D322D',
+  inverseOnSurface: '#EEF2EB',
+  inverseMuted: '#BEC9BF',
+} as const;
+
+const CATEGORY_OPTIONS: {
+  id: 'All' | RestaurantCategory;
+  label: string;
+  iosIcon?: NonNullable<PlatformSymbol['ios']>;
+  androidIcon?: NonNullable<PlatformSymbol['android']>;
+}[] = [
   { id: 'All', label: 'All' },
-  { id: 'Pizza', label: 'Pizza' },
-  { id: 'Burgers', label: 'Burgers' },
-  { id: 'Indian', label: 'Indian' },
-  { id: 'Healthy', label: 'Healthy' },
-  { id: 'Desserts', label: 'Desserts' },
+  { id: 'Pizza', label: 'Pizza', iosIcon: 'flame.fill', androidIcon: 'local_pizza' },
+  {
+    id: 'Burgers',
+    label: 'Burgers',
+    iosIcon: 'takeoutbag.and.cup.and.straw.fill',
+    androidIcon: 'lunch_dining',
+  },
+  { id: 'Indian', label: 'Indian', iosIcon: 'fork.knife', androidIcon: 'ramen_dining' },
+  { id: 'Healthy', label: 'Healthy', iosIcon: 'leaf.fill', androidIcon: 'eco' },
+  {
+    id: 'Desserts',
+    label: 'Desserts',
+    iosIcon: 'birthday.cake.fill',
+    androidIcon: 'icecream',
+  },
 ];
 
 export default function HomeScreen() {
@@ -51,10 +87,12 @@ export default function HomeScreen() {
     selectedAddress,
     selectAddress,
     profile,
+    orders,
     vegModeOnly,
   } = useCrave();
 
   const [query, setQuery] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
   const [category, setCategory] = useState<'All' | RestaurantCategory>('All');
   const [modal, setModal] = useState<'location' | 'filter' | null>(null);
   const [sort, setSort] = useState<RestaurantSort>('recommended');
@@ -64,6 +102,11 @@ export default function HomeScreen() {
 
   const firstName = profile.name.trim().split(' ')[0] || 'Alex';
   const normalizedQuery = query.trim().toLocaleLowerCase();
+  const activeOrder = useMemo(
+    () => orders.find((order) => order.status !== 'delivered'),
+    [orders]
+  );
+  const cravePoints = useMemo(() => orders.length * 140 + 180, [orders.length]);
 
   const visibleRestaurants = useMemo(() => {
     return restaurants
@@ -85,136 +128,307 @@ export default function HomeScreen() {
   }, [category, vegModeOnly, normalizedQuery, freeDeliveryOnly, sort]);
 
   const recommendedDishes = useMemo(() => {
-    return allMenuItems.filter(({ item }) => {
+    const filtered = allMenuItems.filter(({ item, restaurant }) => {
       if (!item.isRecommended) return false;
       if (vegModeOnly && !item.isVeg) return false;
+      if (category !== 'All' && restaurant.category !== category) return false;
+      if (
+        normalizedQuery &&
+        !`${item.name} ${restaurant.name} ${restaurant.cuisine} ${restaurant.category}`
+          .toLocaleLowerCase()
+          .includes(normalizedQuery)
+      ) {
+        return false;
+      }
       return true;
     });
-  }, [vegModeOnly]);
+    return category === 'All' && !normalizedQuery ? filtered.slice(0, 4) : filtered;
+  }, [vegModeOnly, category, normalizedQuery]);
+
+  const dishPairs = useMemo(() => {
+    const pairs: (typeof recommendedDishes)[] = [];
+    for (let i = 0; i < recommendedDishes.length; i += 2) {
+      pairs.push(recommendedDishes.slice(i, i + 2));
+    }
+    return pairs;
+  }, [recommendedDishes]);
 
   function exploreRestaurants() {
     setCategory('All');
     scrollRef.current?.scrollTo({ y: restaurantsOffset, animated: true });
   }
 
+  const filterActive = freeDeliveryOnly || sort !== 'recommended';
+
   return (
     <SafeAreaView edges={['top']} style={styles.safeArea}>
       <StatusBar style="dark" />
       <TabScreenTransition>
-      <ScrollView
-        ref={scrollRef}
-        style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled">
-        <View style={styles.page}>
-          <View style={styles.topBar}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Delivery location: ${selectedAddress.addressLine}`}
-              onPress={() => setModal('location')}
-              style={styles.locationButton}>
-              <View style={styles.locationIcon}>
-                <SymbolView
-                  name={{ ios: 'location.fill', android: 'location_on', web: 'location_on' }}
-                  tintColor={CraveColors.green}
-                  size={17}
-                />
-              </View>
-              <View style={styles.locationCopy}>
-                <Text style={styles.eyebrow}>DELIVER TO</Text>
-                <View style={styles.locationLine}>
-                  <Text style={styles.locationName} numberOfLines={1}>
-                    {selectedAddress.label}
-                  </Text>
+        <ScrollView
+          ref={scrollRef}
+          style={styles.scrollView}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled">
+          <View style={styles.page}>
+            {/* Top Delivery Bar */}
+            <View style={styles.topBar}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Delivery location: ${selectedAddress.addressLine}`}
+                onPress={() => setModal('location')}
+                style={({ pressed }) => [styles.locationPill, pressed && styles.pressed]}>
+                <View style={styles.locationIconCircle}>
                   <SymbolView
-                    name={{ ios: 'chevron.down', android: 'arrow_drop_down', web: 'arrow_drop_down' }}
-                    tintColor={CraveColors.ink}
-                    size={15}
+                    name={{ ios: 'location.fill', android: 'location_on', web: 'location_on' }}
+                    tintColor={HOME_COLORS.primary}
+                    size={16}
                   />
                 </View>
-              </View>
-            </Pressable>
-
-            <View style={styles.topBarActions}>
-              <CartButton variant="pale" />
-            </View>
-          </View>
-
-          <View style={styles.welcome}>
-            <View style={styles.brandRow}>
-              <CraveLogo size={20} variant="green" />
-              <Text style={styles.brand}>Crave</Text>
-            </View>
-            <Text style={styles.greeting}>Good evening, {firstName}</Text>
-            <Text style={styles.headline}>What are you craving today?</Text>
-            <Text style={styles.subheading}>Fresh food. Fast delivery. Good vibes.</Text>
-          </View>
-
-          <SearchBar
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Dishes, restaurants, cuisines"
-            accessibilityLabel="Search food and restaurants"
-            onFilterPress={() => setModal('filter')}
-            filterActive={freeDeliveryOnly || sort !== 'recommended'}
-          />
-
-          <View style={styles.section}>
-            <View style={styles.sectionHeading}>
-              <Text style={styles.sectionTitle}>Explore categories</Text>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => router.navigate('/explore')}
-                hitSlop={6}>
-                <Text style={styles.seeAllLink}>See all</Text>
-              </Pressable>
-            </View>
-            <View style={styles.categoryWrap}>
-              <CategoryChips
-                options={CATEGORY_OPTIONS}
-                selected={category}
-                onSelect={setCategory}
-              />
-            </View>
-          </View>
-
-          <Animated.View entering={FadeInDown.duration(420)} style={styles.promo}>
-            <View style={styles.promoCopy}>
-              <Text style={styles.promoEyebrow}>A LITTLE SOMETHING ON US</Text>
-              <Text style={styles.promoTitle}>30% off{'\n'}your first order</Text>
-              <Text style={styles.promoDetail}>Use code CRAVE30 in your cart.</Text>
-              <Pressable
-                accessibilityRole="button"
-                onPress={exploreRestaurants}
-                style={({ pressed }) => [styles.promoButton, pressed && styles.pressed]}>
-                <Text style={styles.promoButtonText}>Find your first bite</Text>
+                <View style={styles.locationCopy}>
+                  <Text style={styles.deliverEyebrow}>DELIVER TO</Text>
+                  <Text style={styles.locationTitle} numberOfLines={1}>
+                    {selectedAddress.label === 'Home' ? 'Home · Brooklyn' : selectedAddress.label}
+                  </Text>
+                </View>
                 <SymbolView
-                  name={{ ios: 'arrow.right', android: 'arrow_forward', web: 'arrow_forward' }}
-                  tintColor={CraveColors.green}
-                  size={15}
+                  name={{
+                    ios: 'chevron.down',
+                    android: 'keyboard_arrow_down',
+                    web: 'keyboard_arrow_down',
+                  }}
+                  tintColor={HOME_COLORS.onSurfaceVariant}
+                  size={18}
                 />
               </Pressable>
-            </View>
-            <Image
-              source="https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=640&q=85"
-              style={styles.promoImage}
-              contentFit="cover"
-              transition={250}
-              accessibilityLabel="Freshly baked pizza"
-            />
-            <View style={styles.discountBadge}>
-              <Text style={styles.discountValue}>30%</Text>
-              <Text style={styles.discountLabel}>OFF</Text>
-            </View>
-          </Animated.View>
 
-          {/* Recommended Dishes */}
-          {recommendedDishes.length > 0 && (
-            <View style={styles.dishesSection}>
+              <CartButton variant="pill" />
+            </View>
+
+            {/* Editorial Greeting + Pill Search */}
+            <View style={styles.greetingSection}>
+              <View style={styles.greetingCopy}>
+                <Text style={styles.greetingEyebrow}>
+                  GOOD EVENING, {firstName.toUpperCase()}
+                </Text>
+                <Text style={styles.headline}>What are you craving today?</Text>
+              </View>
+
+              <View style={styles.searchRow}>
+                <View style={[styles.searchPill, searchFocused && styles.searchPillFocused]}>
+                  <SymbolView
+                    name={{ ios: 'magnifyingglass', android: 'search', web: 'search' }}
+                    tintColor={
+                      searchFocused || query.length > 0
+                        ? HOME_COLORS.primary
+                        : HOME_COLORS.onSurfaceVariant
+                    }
+                    size={19}
+                  />
+                  <TextInput
+                    accessibilityLabel="Search food and restaurants"
+                    placeholder="Dishes, restaurants, cuisines"
+                    placeholderTextColor={HOME_COLORS.onSurfaceVariant}
+                    returnKeyType="search"
+                    autoCorrect={false}
+                    value={query}
+                    onChangeText={setQuery}
+                    onFocus={() => setSearchFocused(true)}
+                    onBlur={() => setSearchFocused(false)}
+                    style={styles.searchInput}
+                  />
+                  {query.length > 0 && (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Clear search"
+                      onPress={() => setQuery('')}
+                      hitSlop={10}
+                      style={({ pressed }) => pressed && styles.pressed}>
+                      <SymbolView
+                        name={{ ios: 'xmark.circle.fill', android: 'cancel', web: 'cancel' }}
+                        tintColor="#7E8A80"
+                        size={18}
+                      />
+                    </Pressable>
+                  )}
+                </View>
+
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Filter results"
+                  onPress={() => setModal('filter')}
+                  style={({ pressed }) => [
+                    styles.filterCircleBtn,
+                    filterActive && styles.filterCircleBtnActive,
+                    pressed && styles.pressed,
+                  ]}>
+                  <SymbolView
+                    name={{ ios: 'slider.horizontal.3', android: 'tune', web: 'tune' }}
+                    tintColor={CraveColors.white}
+                    size={20}
+                  />
+                </Pressable>
+              </View>
+            </View>
+
+            {/* Explore Categories Pills */}
+            <View style={styles.sectionBlock}>
+              <View style={styles.sectionHeading}>
+                <Text style={styles.sectionTitle}>Explore categories</Text>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => router.navigate('/explore')}
+                  hitSlop={6}>
+                  <Text style={styles.seeAllLink}>See all</Text>
+                </Pressable>
+              </View>
+
+              <View style={styles.categoryPillGrid}>
+                {CATEGORY_OPTIONS.map((option) => {
+                  const selected = option.id === category;
+                  return (
+                    <Pressable
+                      key={option.id}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                      onPress={() => setCategory(option.id)}
+                      style={({ pressed }) => [
+                        styles.catPill,
+                        selected && styles.catPillSelected,
+                        pressed && styles.pressed,
+                      ]}>
+                      {option.iosIcon && option.androidIcon && (
+                        <SymbolView
+                          name={{
+                            ios: option.iosIcon,
+                            android: option.androidIcon,
+                            web: option.androidIcon,
+                          }}
+                          tintColor={selected ? CraveColors.white : HOME_COLORS.primary}
+                          size={16}
+                        />
+                      )}
+                      <Text style={[styles.catPillText, selected && styles.catPillTextSelected]}>
+                        {option.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
+            {/* Editorial Bento Promo Card */}
+            <Animated.View entering={FadeInDown.duration(360)} style={styles.promoCard}>
+              <View style={styles.promoCopyCol}>
+                <View style={styles.promoTextStack}>
+                  <Text style={styles.promoEyebrow}>A LITTLE SOMETHING ON US</Text>
+                  <Text style={styles.promoTitle}>30% off your first order</Text>
+                  <Text style={styles.promoSub}>
+                    Code <Text style={styles.promoCodeMono}>CRAVE30</Text> in cart
+                  </Text>
+                </View>
+
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={exploreRestaurants}
+                  style={({ pressed }) => [styles.promoCta, pressed && styles.pressed]}>
+                  <Text style={styles.promoCtaText}>Order now</Text>
+                  <SymbolView
+                    name={{ ios: 'arrow.right', android: 'arrow_forward', web: 'arrow_forward' }}
+                    tintColor={HOME_COLORS.onSurface}
+                    size={16}
+                  />
+                </Pressable>
+              </View>
+
+              <View style={styles.promoMediaCol}>
+                <Image
+                  source="https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=640&q=85"
+                  style={styles.promoImage}
+                  contentFit="cover"
+                  transition={250}
+                  accessibilityLabel="Artisan sourdough margherita pizza"
+                />
+                <View style={styles.promoBadge}>
+                  <Text style={styles.promoBadgeText}>30% OFF</Text>
+                </View>
+              </View>
+            </Animated.View>
+
+            {/* Live Order & Green Club Bento Strip */}
+            <View style={styles.bentoStrip}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() =>
+                  activeOrder
+                    ? router.push({
+                        pathname: '/order-tracking/[id]',
+                        params: { id: activeOrder.id },
+                      })
+                    : router.navigate('/orders')
+                }
+                style={({ pressed }) => [styles.stripLiveCard, pressed && styles.pressed]}>
+                <View style={styles.stripLiveTop}>
+                  <View style={styles.stripLiveBadge}>
+                    <View style={styles.stripLiveDot} />
+                    <Text style={styles.stripLiveBadgeText}>
+                      {activeOrder ? 'LIVE' : 'ORDERS'}
+                    </Text>
+                  </View>
+                  <Text style={styles.stripLiveEta}>
+                    {activeOrder ? `~${activeOrder.estimatedMinutes} min` : `${orders.length} past`}
+                  </Text>
+                </View>
+
+                <View style={styles.stripLiveCopy}>
+                  <Text style={styles.stripLiveTitle} numberOfLines={1}>
+                    {activeOrder ? activeOrder.restaurantName : 'Crave History'}
+                  </Text>
+                  <Text style={styles.stripLiveSub} numberOfLines={1}>
+                    {activeOrder
+                      ? `Courier ${activeOrder.courierName} en route`
+                      : 'Tap to reorder favourites'}
+                  </Text>
+                </View>
+              </Pressable>
+
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.navigate('/profile')}
+                style={({ pressed }) => [styles.stripRewardsCard, pressed && styles.pressed]}>
+                <View style={styles.stripRewardsIcons}>
+                  <SymbolView
+                    name={{
+                      ios: 'rosette',
+                      android: 'workspace_premium',
+                      web: 'workspace_premium',
+                    }}
+                    tintColor={HOME_COLORS.secondary}
+                    size={20}
+                  />
+                  <SymbolView
+                    name={{ ios: 'arrow.up.right', android: 'arrow_outward', web: 'arrow_outward' }}
+                    tintColor={HOME_COLORS.secondary}
+                    size={16}
+                  />
+                </View>
+
+                <View style={styles.stripRewardsCopy}>
+                  <Text style={styles.stripRewardsTitle} numberOfLines={1}>
+                    {cravePoints} pts
+                  </Text>
+                  <Text style={styles.stripRewardsSub} numberOfLines={1}>
+                    2× Green Club
+                  </Text>
+                </View>
+              </Pressable>
+            </View>
+
+            {/* Recommended Dishes Bento Grid */}
+            <View style={styles.sectionBlock}>
               <View style={styles.sectionHeading}>
                 <View>
-                  <Text style={styles.sectionTitle}>Recommended dishes</Text>
+                  <Text style={styles.dishesTitle}>Recommended dishes</Text>
                   <Text style={styles.sectionCaption}>Chef picks & local favourites</Text>
                 </View>
                 <Pressable
@@ -224,198 +438,330 @@ export default function HomeScreen() {
                   <Text style={styles.seeAllLink}>Favourites</Text>
                 </Pressable>
               </View>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.dishesCarousel}>
-                {recommendedDishes.map(({ item, restaurant }) => (
-                  <FoodCard
-                    key={item.id}
-                    variant="featured"
-                    item={item}
-                    restaurantName={restaurant.name}
-                    quantity={getItemQuantity(restaurant.id, item.id)}
-                    isFavorite={isFavoriteDish(item.id)}
-                    onToggleFavorite={() => toggleFavoriteDish(item.id)}
-                    onPress={() =>
-                      router.push({ pathname: '/food/[id]', params: { id: item.id } })
-                    }
-                    onAdd={() => addToCart(restaurant, item)}
-                    onUpdateQuantity={(delta) =>
-                      updateMenuItemQuantity(restaurant.id, item.id, delta)
-                    }
+
+              {dishPairs.length > 0 ? (
+                <View style={styles.dishGrid}>
+                  {dishPairs.map((pair, rowIdx) => (
+                    <View key={`row-${rowIdx}`} style={styles.dishGridRow}>
+                      {pair.map(({ item, restaurant }) => {
+                        const qty = getItemQuantity(restaurant.id, item.id);
+                        const saved = isFavoriteDish(item.id);
+                        return (
+                          <Pressable
+                            key={item.id}
+                            accessibilityRole={Platform.OS === 'web' ? undefined : 'button'}
+                            accessibilityLabel={`${item.name}, $${item.price.toFixed(2)}`}
+                            onPress={() =>
+                              router.push({ pathname: '/food/[id]', params: { id: item.id } })
+                            }
+                            style={({ pressed }) => [styles.dishCard, pressed && styles.pressed]}>
+                            <View style={styles.dishImageWrap}>
+                              <Image
+                                source={item.imageUrl}
+                                style={styles.dishImage}
+                                contentFit="cover"
+                                transition={220}
+                                accessibilityLabel={item.name}
+                              />
+                              <Pressable
+                                accessibilityRole="button"
+                                accessibilityLabel={
+                                  saved
+                                    ? `Remove ${item.name} from favourites`
+                                    : `Save ${item.name} to favourites`
+                                }
+                                hitSlop={6}
+                                onPress={(event) => {
+                                  event.stopPropagation();
+                                  toggleFavoriteDish(item.id);
+                                }}
+                                style={({ pressed }) => [
+                                  styles.dishFavBtn,
+                                  pressed && styles.pressed,
+                                ]}>
+                                <SymbolView
+                                  name={{
+                                    ios: saved ? 'heart.fill' : 'heart',
+                                    android: saved ? 'favorite' : 'favorite_border',
+                                    web: saved ? 'favorite' : 'favorite_border',
+                                  }}
+                                  tintColor={
+                                    saved ? HOME_COLORS.primary : HOME_COLORS.onSurfaceVariant
+                                  }
+                                  size={17}
+                                />
+                              </Pressable>
+
+                              <View style={styles.dishRatingPill}>
+                                <SymbolView
+                                  name={{ ios: 'star.fill', android: 'star', web: 'star' }}
+                                  tintColor={HOME_COLORS.secondary}
+                                  size={13}
+                                />
+                                <Text style={styles.dishRatingText}>
+                                  {restaurant.rating.toFixed(1)}
+                                </Text>
+                              </View>
+                            </View>
+
+                            <View style={styles.dishBody}>
+                              <View style={styles.dishCopy}>
+                                <Text style={styles.dishName} numberOfLines={1}>
+                                  {item.name}
+                                </Text>
+                                <Text style={styles.dishMeta} numberOfLines={1}>
+                                  {restaurant.name} · {restaurant.deliveryMinutes}m
+                                </Text>
+                              </View>
+
+                              <View style={styles.dishFooter}>
+                                <Text style={styles.dishPrice}>${item.price.toFixed(2)}</Text>
+                                {qty === 0 ? (
+                                  <Pressable
+                                    accessibilityRole="button"
+                                    accessibilityLabel={`Add ${item.name} to cart`}
+                                    onPress={(event) => {
+                                      event.stopPropagation();
+                                      addToCart(restaurant, item);
+                                    }}
+                                    style={({ pressed }) => [
+                                      styles.dishAddBtn,
+                                      pressed && styles.pressed,
+                                    ]}>
+                                    <SymbolView
+                                      name={{ ios: 'plus', android: 'add', web: 'add' }}
+                                      tintColor={CraveColors.white}
+                                      size={18}
+                                    />
+                                  </Pressable>
+                                ) : (
+                                  <View style={styles.dishStepper}>
+                                    <Pressable
+                                      accessibilityRole="button"
+                                      accessibilityLabel={`Remove one ${item.name}`}
+                                      onPress={(event) => {
+                                        event.stopPropagation();
+                                        updateMenuItemQuantity(restaurant.id, item.id, -1);
+                                      }}
+                                      hitSlop={4}
+                                      style={styles.dishStepTouch}>
+                                      <SymbolView
+                                        name={{ ios: 'minus', android: 'remove', web: 'remove' }}
+                                        tintColor={CraveColors.white}
+                                        size={13}
+                                      />
+                                    </Pressable>
+                                    <Text style={styles.dishStepQty}>{qty}</Text>
+                                    <Pressable
+                                      accessibilityRole="button"
+                                      accessibilityLabel={`Add one more ${item.name}`}
+                                      onPress={(event) => {
+                                        event.stopPropagation();
+                                        updateMenuItemQuantity(restaurant.id, item.id, 1);
+                                      }}
+                                      hitSlop={4}
+                                      style={styles.dishStepTouch}>
+                                      <SymbolView
+                                        name={{ ios: 'plus', android: 'add', web: 'add' }}
+                                        tintColor={CraveColors.white}
+                                        size={13}
+                                      />
+                                    </Pressable>
+                                  </View>
+                                )}
+                              </View>
+                            </View>
+                          </Pressable>
+                        );
+                      })}
+                      {pair.length === 1 && <View style={styles.dishCardPlaceholder} />}
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+            </View>
+
+            {/* Popular Restaurants */}
+            <View
+              onLayout={(event) => setRestaurantsOffset(event.nativeEvent.layout.y)}
+              style={styles.sectionBlock}>
+              <View style={styles.sectionHeading}>
+                <View>
+                  <Text style={styles.dishesTitle}>Popular near you</Text>
+                  <Text style={styles.sectionCaption}>
+                    {category === 'All' ? 'Loved by your neighbourhood' : `${category} near you`}
+                  </Text>
+                </View>
+                <Text style={styles.resultCount}>{visibleRestaurants.length} places</Text>
+              </View>
+
+              {visibleRestaurants.length > 0 ? (
+                <View style={styles.restaurantList}>
+                  {visibleRestaurants.map((restaurant, index) => (
+                    <Animated.View
+                      entering={FadeInDown.duration(320).delay(Math.min(index, 4) * 45)}
+                      key={restaurant.id}>
+                      <RestaurantCard
+                        restaurant={restaurant}
+                        isFavorite={favorites.includes(restaurant.id)}
+                        onToggleFavorite={toggleFavorite}
+                        onPress={(selected) =>
+                          router.push({ pathname: '/restaurant/[id]', params: { id: selected.id } })
+                        }
+                      />
+                    </Animated.View>
+                  ))}
+                </View>
+              ) : (
+                <View style={styles.emptyWrap}>
+                  <EmptyState
+                    title="No spots found"
+                    subtitle="Try another search or category."
+                    iosIcon="magnifyingglass"
+                    androidIcon="search"
+                    ctaLabel="Clear filters"
+                    onCtaPress={() => {
+                      setQuery('');
+                      setCategory('All');
+                      setFreeDeliveryOnly(false);
+                      setSort('recommended');
+                    }}
                   />
-                ))}
-              </ScrollView>
+                </View>
+              )}
             </View>
-          )}
-
-          <View
-            onLayout={(event) => setRestaurantsOffset(event.nativeEvent.layout.y)}
-            style={styles.restaurantSection}>
-            <View style={styles.sectionHeading}>
-              <View>
-                <Text style={styles.sectionTitle}>Popular near you</Text>
-                <Text style={styles.sectionCaption}>
-                  {category === 'All' ? 'Loved by your neighbourhood' : `${category} near you`}
-                </Text>
-              </View>
-              <Text style={styles.resultCount}>{visibleRestaurants.length} places</Text>
-            </View>
-
-            {visibleRestaurants.length > 0 ? (
-              <View style={styles.restaurantList}>
-                {visibleRestaurants.map((restaurant, index) => (
-                  <Animated.View
-                    entering={FadeInDown.duration(340).delay(Math.min(index, 4) * 50)}
-                    key={restaurant.id}>
-                    <RestaurantCard
-                      restaurant={restaurant}
-                      isFavorite={favorites.includes(restaurant.id)}
-                      onToggleFavorite={toggleFavorite}
-                      onPress={(selected) =>
-                        router.push({ pathname: '/restaurant/[id]', params: { id: selected.id } })
-                      }
-                    />
-                  </Animated.View>
-                ))}
-              </View>
-            ) : (
-              <View style={styles.emptyWrap}>
-                <EmptyState
-                  title="No spots found"
-                  subtitle="Try another search or category."
-                  iosIcon="magnifyingglass"
-                  androidIcon="search"
-                  ctaLabel="Clear filters"
-                  onCtaPress={() => {
-                    setQuery('');
-                    setCategory('All');
-                    setFreeDeliveryOnly(false);
-                    setSort('recommended');
-                  }}
-                />
-              </View>
-            )}
           </View>
-          <Text style={styles.footerTagline}>Made for your cravings.</Text>
-        </View>
-      </ScrollView>
+        </ScrollView>
 
-      <Modal
-        animationType="slide"
-        transparent
-        visible={modal !== null}
-        onRequestClose={() => setModal(null)}>
-        <View style={styles.modalOverlay}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Close dialog"
-            onPress={() => setModal(null)}
-            style={StyleSheet.absoluteFill}
-          />
-          <View style={[styles.modalSheet, { paddingBottom: Math.max(insets.bottom, 20) + 18 }]}>
-            <View style={styles.sheetHandle} />
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>
-                {modal === 'location' ? 'Delivery address' : 'Find your kind of place'}
-              </Text>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Close dialog"
-                onPress={() => setModal(null)}
-                hitSlop={10}>
-                <SymbolView
-                  name={{ ios: 'xmark', android: 'close', web: 'close' }}
-                  tintColor={CraveColors.ink}
-                  size={19}
-                />
-              </Pressable>
-            </View>
-            {modal === 'location' ? (
-              <View style={styles.modalOptions}>
-                {addresses.map((item) => {
-                  const selected = item.id === selectedAddress.id;
-                  return (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityState={{ selected }}
-                      key={item.id}
-                      onPress={() => {
-                        selectAddress(item.id);
-                        setModal(null);
-                      }}
-                      style={styles.locationOption}>
-                      <View style={[styles.optionIcon, selected && styles.optionIconSelected]}>
-                        <SymbolView
-                          name={{ ios: 'mappin.and.ellipse', android: 'location_on', web: 'location_on' }}
-                          tintColor={selected ? CraveColors.green : CraveColors.muted}
-                          size={18}
-                        />
-                      </View>
-                      <View style={styles.optionCopy}>
-                        <Text style={styles.optionTitle}>{item.label}</Text>
-                        <Text style={styles.optionDetail}>{item.addressLine}</Text>
-                      </View>
-                      {selected && (
-                        <SymbolView
-                          name={{ ios: 'checkmark.circle.fill', android: 'check_circle', web: 'check_circle' }}
-                          tintColor={CraveColors.green}
-                          size={19}
-                        />
-                      )}
-                    </Pressable>
-                  );
-                })}
+        {/* Location & Filter Modals */}
+        <Modal
+          animationType="slide"
+          transparent
+          visible={modal !== null}
+          onRequestClose={() => setModal(null)}>
+          <View style={styles.modalOverlay}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Close dialog"
+              onPress={() => setModal(null)}
+              style={StyleSheet.absoluteFill}
+            />
+            <View style={[styles.modalSheet, { paddingBottom: Math.max(insets.bottom, 20) + 18 }]}>
+              <View style={styles.sheetHandle} />
+              <View style={styles.modalHeader}>
+                <Text style={styles.modalTitle}>
+                  {modal === 'location' ? 'Delivery address' : 'Find your kind of place'}
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Close dialog"
+                  onPress={() => setModal(null)}
+                  hitSlop={10}>
+                  <SymbolView
+                    name={{ ios: 'xmark', android: 'close', web: 'close' }}
+                    tintColor={CraveColors.ink}
+                    size={19}
+                  />
+                </Pressable>
               </View>
-            ) : (
-              <View style={styles.filterOptions}>
-                <Text style={styles.filterLabel}>SORT BY</Text>
-                <View style={styles.sortOptions}>
-                  {([
-                    ['recommended', 'Recommended'],
-                    ['rating', 'Top rated'],
-                    ['delivery', 'Fastest'],
-                  ] as const).map(([value, label]) => {
-                    const selected = sort === value;
+              {modal === 'location' ? (
+                <View style={styles.modalOptions}>
+                  {addresses.map((item) => {
+                    const selected = item.id === selectedAddress.id;
                     return (
                       <Pressable
                         accessibilityRole="button"
                         accessibilityState={{ selected }}
-                        key={value}
-                        onPress={() => setSort(value)}
-                        style={[styles.sortChip, selected && styles.sortChipSelected]}>
-                        <Text style={[styles.sortText, selected && styles.sortTextSelected]}>
-                          {label}
-                        </Text>
+                        key={item.id}
+                        onPress={() => {
+                          selectAddress(item.id);
+                          setModal(null);
+                        }}
+                        style={styles.locationOption}>
+                        <View style={[styles.optionIcon, selected && styles.optionIconSelected]}>
+                          <SymbolView
+                            name={{
+                              ios: 'mappin.and.ellipse',
+                              android: 'location_on',
+                              web: 'location_on',
+                            }}
+                            tintColor={selected ? HOME_COLORS.primary : CraveColors.muted}
+                            size={18}
+                          />
+                        </View>
+                        <View style={styles.optionCopy}>
+                          <Text style={styles.optionTitle}>{item.label}</Text>
+                          <Text style={styles.optionDetail}>{item.addressLine}</Text>
+                        </View>
+                        {selected && (
+                          <SymbolView
+                            name={{
+                              ios: 'checkmark.circle.fill',
+                              android: 'check_circle',
+                              web: 'check_circle',
+                            }}
+                            tintColor={HOME_COLORS.primary}
+                            size={19}
+                          />
+                        )}
                       </Pressable>
                     );
                   })}
                 </View>
-                <View style={styles.switchRow}>
-                  <View>
-                    <Text style={styles.optionTitle}>Free delivery</Text>
-                    <Text style={styles.optionDetail}>Only show restaurants with no delivery fee</Text>
+              ) : (
+                <View style={styles.filterOptions}>
+                  <Text style={styles.filterLabel}>SORT BY</Text>
+                  <View style={styles.sortOptions}>
+                    {(
+                      [
+                        ['recommended', 'Recommended'],
+                        ['rating', 'Top rated'],
+                        ['delivery', 'Fastest'],
+                      ] as const
+                    ).map(([value, label]) => {
+                      const selected = sort === value;
+                      return (
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityState={{ selected }}
+                          key={value}
+                          onPress={() => setSort(value)}
+                          style={[styles.sortChip, selected && styles.sortChipSelected]}>
+                          <Text style={[styles.sortText, selected && styles.sortTextSelected]}>
+                            {label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
                   </View>
-                  <Switch
-                    accessibilityLabel="Only show free delivery restaurants"
-                    value={freeDeliveryOnly}
-                    onValueChange={setFreeDeliveryOnly}
-                    trackColor={{ false: '#D9DFDA', true: '#8AC9A5' }}
-                    thumbColor={freeDeliveryOnly ? CraveColors.green : '#F6F7F6'}
-                  />
+                  <View style={styles.switchRow}>
+                    <View>
+                      <Text style={styles.optionTitle}>Free delivery</Text>
+                      <Text style={styles.optionDetail}>
+                        Only show restaurants with no delivery fee
+                      </Text>
+                    </View>
+                    <Switch
+                      accessibilityLabel="Only show free delivery restaurants"
+                      value={freeDeliveryOnly}
+                      onValueChange={setFreeDeliveryOnly}
+                      trackColor={{ false: '#D9DFDA', true: '#8AC9A5' }}
+                      thumbColor={freeDeliveryOnly ? HOME_COLORS.primary : '#F6F7F6'}
+                    />
+                  </View>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => setModal(null)}
+                    style={styles.applyButton}>
+                    <Text style={styles.applyButtonText}>
+                      Show {visibleRestaurants.length} places
+                    </Text>
+                  </Pressable>
                 </View>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => setModal(null)}
-                  style={styles.applyButton}>
-                  <Text style={styles.applyButtonText}>Show {visibleRestaurants.length} places</Text>
-                </Pressable>
-              </View>
-            )}
+              )}
+            </View>
           </View>
-        </View>
-      </Modal>
+        </Modal>
       </TabScreenTransition>
     </SafeAreaView>
   );
@@ -424,354 +770,644 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: CraveColors.background,
+    backgroundColor: HOME_COLORS.background,
   },
   scrollView: {
     flex: 1,
   },
   scrollContent: {
-    paddingBottom: 28,
+    paddingTop: 10,
+    paddingBottom: 112,
   },
   page: {
     width: '100%',
-    maxWidth: 620,
+    maxWidth: 520,
     alignSelf: 'center',
     paddingHorizontal: 20,
+    gap: 16,
   },
+
+  /* Top Delivery Bar */
   topBar: {
-    minHeight: 58,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 10,
+    gap: 12,
+    paddingTop: 4,
   },
-  locationButton: {
+  locationPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 9,
-    flex: 1,
+    gap: 8,
+    minHeight: 42,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: HOME_COLORS.surfaceLowest,
+    borderWidth: 1,
+    borderColor: HOME_COLORS.outlineBorder,
+    shadowColor: '#181D19',
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 1,
+    maxWidth: '78%',
   },
-  locationIcon: {
-    width: 35,
-    height: 35,
-    borderRadius: 12,
+  locationIconCircle: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: HOME_COLORS.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: CraveColors.greenPale,
+    flexShrink: 0,
   },
   locationCopy: {
-    gap: 2,
-    flex: 1,
+    flexShrink: 1,
   },
-  eyebrow: {
-    color: CraveColors.muted,
-    fontSize: 9,
+  deliverEyebrow: {
+    color: HOME_COLORS.onSurfaceVariant,
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.7,
+  },
+  locationTitle: {
+    color: HOME_COLORS.onSurface,
+    fontSize: 13.5,
     fontWeight: '700',
   },
-  locationLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
+
+  /* Greeting & Search */
+  greetingSection: {
+    gap: 12,
+    paddingTop: 2,
+  },
+  greetingCopy: {
     gap: 3,
   },
-  locationName: {
-    color: CraveColors.ink,
-    fontSize: 13,
+  greetingEyebrow: {
+    color: HOME_COLORS.primary,
+    fontSize: 12,
     fontWeight: '700',
+    letterSpacing: 0.7,
   },
-  topBarActions: {
+  headline: {
+    color: HOME_COLORS.onSurface,
+    fontSize: 28,
+    lineHeight: 34,
+    fontWeight: '800',
+    letterSpacing: -0.45,
+  },
+  searchRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
-  welcome: {
-    paddingTop: 14,
-    paddingBottom: 19,
-  },
-  brandRow: {
+  searchPill: {
+    flex: 1,
+    height: 48,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginBottom: 10,
+    gap: 10,
+    paddingHorizontal: 15,
+    borderRadius: 999,
+    backgroundColor: HOME_COLORS.surfaceLowest,
+    borderWidth: 1,
+    borderColor: HOME_COLORS.outlineBorder,
+    shadowColor: '#181D19',
+    shadowOpacity: 0.04,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 1,
   },
-  brand: {
-    color: CraveColors.green,
-    fontSize: 15,
-    fontWeight: '800',
+  searchPillFocused: {
+    borderColor: HOME_COLORS.primary,
   },
-  greeting: {
-    color: CraveColors.muted,
-    fontSize: 13,
-    marginBottom: 5,
+  searchInput: {
+    flex: 1,
+    color: HOME_COLORS.onSurface,
+    fontSize: 14,
+    height: '100%',
   },
-  headline: {
-    color: CraveColors.ink,
-    fontSize: 27,
-    lineHeight: 33,
-    fontWeight: '800',
-    maxWidth: 340,
+  filterCircleBtn: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: HOME_COLORS.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+    shadowColor: '#003820',
+    shadowOpacity: 0.14,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
   },
-  subheading: {
-    color: CraveColors.muted,
-    fontSize: 13,
-    marginTop: 6,
+  filterCircleBtnActive: {
+    backgroundColor: HOME_COLORS.primaryContainer,
+    borderWidth: 2,
+    borderColor: HOME_COLORS.inversePrimary,
   },
-  section: {
-    marginTop: 24,
+
+  /* Categories */
+  sectionBlock: {
+    gap: 10,
   },
   sectionHeading: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
   },
   sectionTitle: {
-    color: CraveColors.ink,
-    fontSize: 17,
+    color: HOME_COLORS.onSurface,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  dishesTitle: {
+    color: HOME_COLORS.onSurface,
+    fontSize: 18,
     fontWeight: '800',
+    letterSpacing: -0.2,
+  },
+  sectionCaption: {
+    color: HOME_COLORS.onSurfaceVariant,
+    fontSize: 12,
+    marginTop: 1,
   },
   seeAllLink: {
-    color: CraveColors.green,
+    color: HOME_COLORS.primary,
     fontSize: 12.5,
     fontWeight: '700',
   },
-  categoryWrap: {
-    marginTop: 12,
+  resultCount: {
+    color: HOME_COLORS.onSurfaceVariant,
+    fontSize: 12.5,
+    fontWeight: '600',
   },
-  promo: {
-    height: 188,
-    overflow: 'hidden',
+  categoryPillGrid: {
     flexDirection: 'row',
-    marginTop: 22,
-    borderRadius: 19,
-    backgroundColor: '#E8F3E8',
+    flexWrap: 'wrap',
+    gap: 8,
   },
-  promoCopy: {
-    zIndex: 1,
-    width: '67%',
-    justifyContent: 'center',
-    paddingLeft: 17,
-    paddingVertical: 13,
-  },
-  promoEyebrow: {
-    color: CraveColors.green,
-    fontSize: 8,
-    fontWeight: '800',
-    marginBottom: 7,
-  },
-  promoTitle: {
-    color: CraveColors.ink,
-    fontSize: 20,
-    lineHeight: 23,
-    fontWeight: '800',
-  },
-  promoDetail: {
-    color: '#65736A',
-    fontSize: 10,
-    marginTop: 5,
-  },
-  promoButton: {
-    alignSelf: 'flex-start',
-    minHeight: 34,
+  catPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
-    marginTop: 11,
-    paddingHorizontal: 10,
-    borderRadius: 8,
-    backgroundColor: CraveColors.white,
+    gap: 5,
+    minHeight: 40,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: HOME_COLORS.surfaceLowest,
+    borderWidth: 1,
+    borderColor: HOME_COLORS.outlineBorder,
   },
-  promoButtonText: {
-    color: CraveColors.green,
-    fontSize: 10,
+  catPillSelected: {
+    backgroundColor: HOME_COLORS.primary,
+    borderColor: HOME_COLORS.primary,
+  },
+  catPillText: {
+    color: HOME_COLORS.onSurface,
+    fontSize: 13.5,
+    fontWeight: '600',
+  },
+  catPillTextSelected: {
+    color: CraveColors.white,
+  },
+
+  /* Editorial Bento Promo Card */
+  promoCard: {
+    flexDirection: 'row',
+    borderRadius: 24,
+    backgroundColor: HOME_COLORS.primary,
+    overflow: 'hidden',
+    minHeight: 176,
+    shadowColor: '#003820',
+    shadowOpacity: 0.16,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 4,
+  },
+  promoCopyCol: {
+    flex: 7,
+    padding: 16,
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  promoTextStack: {
+    gap: 4,
+  },
+  promoEyebrow: {
+    color: HOME_COLORS.onPrimaryContainer,
+    fontSize: 10.5,
+    fontWeight: '700',
+    letterSpacing: 0.7,
+  },
+  promoTitle: {
+    color: CraveColors.white,
+    fontSize: 20,
+    lineHeight: 25,
+    fontWeight: '800',
+    letterSpacing: -0.2,
+  },
+  promoSub: {
+    color: HOME_COLORS.onPrimaryContainer,
+    fontSize: 12,
+  },
+  promoCodeMono: {
+    fontWeight: '700',
+    color: CraveColors.white,
+  },
+  promoCta: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    minHeight: 38,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: HOME_COLORS.inversePrimary,
+  },
+  promoCtaText: {
+    color: HOME_COLORS.onSurface,
+    fontSize: 13.5,
     fontWeight: '700',
   },
-  promoImage: {
-    position: 'absolute',
-    right: 0,
-    top: 0,
-    width: '48%',
-    height: '100%',
-    opacity: 0.94,
+  promoMediaCol: {
+    flex: 5,
+    position: 'relative',
+    minHeight: 176,
   },
-  discountBadge: {
+  promoImage: {
+    width: '100%',
+    height: '100%',
+  },
+  promoBadge: {
     position: 'absolute',
     top: 12,
     right: 12,
-    width: 42,
-    height: 42,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 13,
-    backgroundColor: CraveColors.green,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: HOME_COLORS.secondaryContainer,
   },
-  discountValue: {
-    color: CraveColors.white,
-    fontSize: 13,
-    lineHeight: 15,
+  promoBadgeText: {
+    color: HOME_COLORS.onSecondaryContainer,
+    fontSize: 11,
     fontWeight: '800',
   },
-  discountLabel: {
-    color: CraveColors.white,
-    fontSize: 8,
+
+  /* Live Order & Green Club Bento Strip */
+  bentoStrip: {
+    flexDirection: 'row',
+    gap: 12,
+    alignItems: 'stretch',
+  },
+  stripLiveCard: {
+    flex: 7,
+    borderRadius: 24,
+    backgroundColor: HOME_COLORS.inverseSurface,
+    padding: 14,
+    justifyContent: 'space-between',
+    gap: 10,
+    shadowColor: '#181D19',
+    shadowOpacity: 0.12,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 2,
+  },
+  stripLiveTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
+  },
+  stripLiveBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    backgroundColor: HOME_COLORS.primaryContainer,
+  },
+  stripLiveDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: HOME_COLORS.inversePrimary,
+  },
+  stripLiveBadgeText: {
+    color: HOME_COLORS.onPrimaryContainer,
+    fontSize: 10.5,
+    fontWeight: '700',
+    letterSpacing: 0.4,
+  },
+  stripLiveEta: {
+    color: HOME_COLORS.inversePrimary,
+    fontSize: 12,
     fontWeight: '700',
   },
-  dishesSection: {
-    marginTop: 26,
+  stripLiveCopy: {
+    gap: 1,
   },
-  dishesCarousel: {
+  stripLiveTitle: {
+    color: HOME_COLORS.inverseOnSurface,
+    fontSize: 15.5,
+    fontWeight: '700',
+  },
+  stripLiveSub: {
+    color: HOME_COLORS.inverseMuted,
+    fontSize: 12,
+  },
+  stripRewardsCard: {
+    flex: 5,
+    borderRadius: 24,
+    backgroundColor: HOME_COLORS.secondarySoft,
+    borderWidth: 1,
+    borderColor: 'rgba(253, 170, 59, 0.42)',
+    padding: 14,
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  stripRewardsIcons: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  stripRewardsCopy: {
+    gap: 1,
+  },
+  stripRewardsTitle: {
+    color: HOME_COLORS.onSecondaryContainer,
+    fontSize: 15.5,
+    fontWeight: '700',
+  },
+  stripRewardsSub: {
+    color: HOME_COLORS.secondary,
+    fontSize: 12,
+  },
+
+  /* Recommended Dishes 2-col Bento Grid */
+  dishGrid: {
     gap: 12,
-    paddingTop: 13,
-    paddingBottom: 4,
   },
-  restaurantSection: {
-    marginTop: 26,
+  dishGridRow: {
+    flexDirection: 'row',
+    gap: 12,
+    alignItems: 'stretch',
   },
-  sectionCaption: {
-    color: CraveColors.muted,
+  dishCard: {
+    flex: 1,
+    borderRadius: 24,
+    backgroundColor: HOME_COLORS.surfaceLowest,
+    borderWidth: 1,
+    borderColor: HOME_COLORS.outlineBorder,
+    overflow: 'hidden',
+    shadowColor: '#181D19',
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 1,
+  },
+  dishCardPlaceholder: {
+    flex: 1,
+  },
+  dishImageWrap: {
+    position: 'relative',
+    height: 126,
+    backgroundColor: HOME_COLORS.surfaceLow,
+  },
+  dishImage: {
+    width: '100%',
+    height: '100%',
+  },
+  dishFavBtn: {
+    position: 'absolute',
+    top: 10,
+    right: 10,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255, 255, 255, 0.95)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 2,
+  },
+  dishRatingPill: {
+    position: 'absolute',
+    bottom: 10,
+    left: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 255, 255, 0.95)',
+    shadowColor: '#000',
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 1,
+  },
+  dishRatingText: {
+    color: HOME_COLORS.onSurface,
     fontSize: 11,
-    marginTop: 4,
+    fontWeight: '700',
   },
-  resultCount: {
-    color: CraveColors.muted,
-    fontSize: 11,
+  dishBody: {
+    flex: 1,
+    padding: 12,
+    justifyContent: 'space-between',
+    gap: 8,
   },
+  dishCopy: {
+    gap: 2,
+  },
+  dishName: {
+    color: HOME_COLORS.onSurface,
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  dishMeta: {
+    color: HOME_COLORS.onSurfaceVariant,
+    fontSize: 12,
+  },
+  dishFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 4,
+  },
+  dishPrice: {
+    color: HOME_COLORS.onSurface,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  dishAddBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: HOME_COLORS.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dishStepper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    height: 32,
+    paddingHorizontal: 8,
+    borderRadius: 16,
+    backgroundColor: HOME_COLORS.primary,
+  },
+  dishStepTouch: {
+    padding: 2,
+  },
+  dishStepQty: {
+    color: CraveColors.white,
+    fontSize: 12.5,
+    fontWeight: '800',
+    minWidth: 12,
+    textAlign: 'center',
+  },
+
+  /* Popular Near You */
   restaurantList: {
     gap: 12,
-    marginTop: 15,
   },
   emptyWrap: {
-    marginTop: 15,
-  },
-  footerTagline: {
-    color: '#9AA39C',
-    textAlign: 'center',
-    fontSize: 11,
-    marginTop: 24,
+    paddingTop: 8,
   },
   pressed: {
     opacity: 0.82,
   },
+
+  /* Modals */
   modalOverlay: {
     flex: 1,
-    justifyContent: 'flex-end',
     backgroundColor: CraveColors.overlay,
+    justifyContent: 'flex-end',
   },
   modalSheet: {
-    paddingHorizontal: 21,
-    paddingTop: 11,
-    borderTopLeftRadius: 23,
-    borderTopRightRadius: 23,
-    backgroundColor: CraveColors.background,
+    backgroundColor: CraveColors.white,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    paddingHorizontal: 20,
+    paddingTop: 10,
   },
   sheetHandle: {
     alignSelf: 'center',
-    width: 37,
+    width: 40,
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#D4DAD5',
-    marginBottom: 18,
+    backgroundColor: '#D5DDD7',
+    marginBottom: 14,
   },
   modalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 15,
+    marginBottom: 12,
   },
   modalTitle: {
     color: CraveColors.ink,
     fontSize: 19,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   modalOptions: {
-    gap: 6,
+    gap: 8,
   },
   locationOption: {
-    minHeight: 66,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: '#EDF0ED',
+    padding: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: CraveColors.border,
+    backgroundColor: '#FAFBF9',
   },
   optionIcon: {
-    width: 38,
-    height: 38,
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    backgroundColor: '#EEF2EF',
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 12,
-    backgroundColor: '#F0F2F0',
   },
   optionIconSelected: {
-    backgroundColor: CraveColors.greenPale,
+    backgroundColor: HOME_COLORS.primarySoft,
   },
   optionCopy: {
     flex: 1,
-    gap: 3,
+    gap: 2,
   },
   optionTitle: {
     color: CraveColors.ink,
-    fontSize: 13,
+    fontSize: 14.5,
     fontWeight: '700',
   },
   optionDetail: {
     color: CraveColors.muted,
-    fontSize: 11,
+    fontSize: 12.5,
   },
   filterOptions: {
-    gap: 15,
+    gap: 14,
   },
   filterLabel: {
     color: CraveColors.muted,
-    fontSize: 9,
-    fontWeight: '800',
+    fontSize: 11.5,
+    fontWeight: '700',
+    letterSpacing: 0.7,
   },
   sortOptions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
   },
   sortChip: {
-    flex: 1,
-    minHeight: 39,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 5,
-    borderRadius: 9,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: '#E3E8E3',
-    backgroundColor: CraveColors.white,
+    borderColor: CraveColors.border,
+    backgroundColor: '#FAFBF9',
   },
   sortChipSelected: {
-    borderColor: CraveColors.green,
-    backgroundColor: CraveColors.greenPale,
+    backgroundColor: HOME_COLORS.primary,
+    borderColor: HOME_COLORS.primary,
   },
   sortText: {
-    color: '#59645D',
-    fontSize: 11,
+    color: CraveColors.inkSecondary,
+    fontSize: 13,
     fontWeight: '600',
   },
   sortTextSelected: {
-    color: CraveColors.green,
+    color: CraveColors.white,
   },
   switchRow: {
-    minHeight: 58,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: '#EDF0ED',
   },
   applyButton: {
-    height: 48,
+    minHeight: 48,
+    borderRadius: 16,
+    backgroundColor: HOME_COLORS.primary,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 12,
-    backgroundColor: CraveColors.green,
   },
   applyButtonText: {
     color: CraveColors.white,
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '700',
   },
 });

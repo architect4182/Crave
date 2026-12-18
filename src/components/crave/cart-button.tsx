@@ -13,7 +13,7 @@ import { CraveColors } from '@/constants/crave';
 import { useCrave } from '@/context/crave-context';
 
 type CartButtonProps = {
-  variant?: 'pale' | 'white';
+  variant?: 'pale' | 'white' | 'pill';
   onPress?: () => void;
 };
 
@@ -43,16 +43,25 @@ export function CartButton({ variant = 'pale', onPress }: CartButtonProps) {
       onPress={onPress ?? (() => router.push('/cart'))}
       style={({ pressed }) => [
         styles.button,
-        variant === 'white' ? styles.whiteButton : styles.paleButton,
+        variant === 'white'
+          ? styles.whiteButton
+          : variant === 'pill'
+            ? styles.pillButton
+            : styles.paleButton,
         pressed && styles.pressed,
       ]}>
       <SymbolView
-        name={{ ios: 'bag.fill', android: 'shopping_cart', web: 'shopping_cart' }}
-        tintColor={CraveColors.green}
-        size={19}
+        name={{ ios: 'bag.fill', android: 'shopping_bag', web: 'shopping_bag' }}
+        tintColor={variant === 'pill' ? '#00633A' : CraveColors.green}
+        size={variant === 'pill' ? 20 : 19}
       />
       {totalCartCount > 0 && (
-        <Animated.View style={[styles.badge, badgeAnimatedStyle]}>
+        <Animated.View
+          style={[
+            styles.badge,
+            variant === 'pill' && styles.pillBadge,
+            badgeAnimatedStyle,
+          ]}>
           <Text style={styles.badgeText}>{totalCartCount > 99 ? '99+' : totalCartCount}</Text>
         </Animated.View>
       )}
@@ -78,6 +87,18 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.94)',
     borderColor: CraveColors.border,
   },
+  pillButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#FFFFFF',
+    borderColor: 'rgba(190, 201, 191, 0.65)',
+    shadowColor: '#181D19',
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 1,
+  },
   badge: {
     position: 'absolute',
     top: -5,
@@ -91,6 +112,12 @@ const styles = StyleSheet.create({
     backgroundColor: CraveColors.green,
     borderWidth: 2,
     borderColor: CraveColors.background,
+  },
+  pillBadge: {
+    minWidth: 20,
+    height: 20,
+    backgroundColor: '#00633A',
+    borderColor: '#F6FBF4',
   },
   badgeText: {
     color: CraveColors.white,

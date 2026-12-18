@@ -3,17 +3,31 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SymbolView } from 'expo-symbols';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, Platform } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CartButton } from '@/components/crave/cart-button';
 import { EmptyState } from '@/components/crave/empty-state';
-import { PrimaryButton } from '@/components/crave/primary-button';
 import { CraveColors } from '@/constants/crave';
 import { useCrave } from '@/context/crave-context';
 import { allMenuItems } from '@/data/restaurants';
 import type { AddonOption, CustomizationOption } from '@/types/restaurant';
+
+const DISH_COLORS = {
+  primary: '#00633A',
+  primarySoft: '#C1FFD4',
+  secondary: '#865300',
+  secondaryContainer: '#FDAA3B',
+  onSecondaryContainer: '#472A00',
+  background: '#F6FBF4',
+  surfaceLowest: '#FFFFFF',
+  surfaceLow: '#F0F5EE',
+  onSurface: '#181D19',
+  onSurfaceVariant: '#3F4941',
+  outlineBorder: 'rgba(190, 201, 191, 0.65)',
+  divider: 'rgba(190, 201, 191, 0.42)',
+} as const;
 
 export default function FoodDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -57,7 +71,6 @@ export default function FoodDetailsScreen() {
 
   const { item, restaurant } = match;
   const favored = isFavoriteDish(item.id);
-  const vegColor = item.isVeg ? CraveColors.vegGreen : CraveColors.nonVegRed;
   const activeOption = selectedOption ?? item.customizations[0]?.options[0];
   const addonsSum = selectedAddons.reduce((sum, addon) => sum + addon.price, 0);
   const unitPrice = item.price + (activeOption?.extraPrice ?? 0) + addonsSum;
@@ -87,6 +100,7 @@ export default function FoodDetailsScreen() {
         style={styles.scrollView}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 104 }}>
+        {/* Immersive Hero Media */}
         <View style={styles.heroWrap}>
           <Image
             source={item.imageUrl}
@@ -95,8 +109,20 @@ export default function FoodDetailsScreen() {
             transition={250}
             accessibilityLabel={item.name}
           />
-          <View style={styles.heroScrim} />
+          <View
+            pointerEvents="none"
+            style={[
+              styles.heroScrim,
+              Platform.OS === 'web' &&
+                ({
+                  backgroundImage:
+                    'linear-gradient(to bottom, rgba(24,29,25,0.22) 0%, rgba(24,29,25,0) 40%, rgba(24,29,25,0.45) 100%)',
+                  backgroundColor: 'transparent',
+                } as unknown as Record<string, unknown>),
+            ]}
+          />
 
+          {/* Top Floating Navigation */}
           <SafeAreaView edges={['top']} style={styles.heroTopBar}>
             <Pressable
               accessibilityRole="button"
@@ -105,7 +131,7 @@ export default function FoodDetailsScreen() {
               style={({ pressed }) => [styles.heroCircleBtn, pressed && styles.pressed]}>
               <SymbolView
                 name={{ ios: 'chevron.left', android: 'arrow_back', web: 'arrow_back' }}
-                tintColor={CraveColors.ink}
+                tintColor={DISH_COLORS.onSurface}
                 size={20}
               />
             </Pressable>
@@ -122,142 +148,217 @@ export default function FoodDetailsScreen() {
                     android: favored ? 'favorite' : 'favorite_border',
                     web: favored ? 'favorite' : 'favorite_border',
                   }}
-                  tintColor={favored ? CraveColors.green : CraveColors.ink}
+                  tintColor={favored ? DISH_COLORS.primary : DISH_COLORS.onSurfaceVariant}
                   size={20}
                 />
               </Pressable>
-              <CartButton variant="white" />
+              <CartButton variant="pill" />
             </View>
           </SafeAreaView>
-        </View>
 
-        <View style={styles.page}>
-          <Animated.View entering={FadeInDown.duration(280)} style={styles.mainCard}>
-            <View style={styles.metaTopRow}>
-              <View style={[styles.vegBox, { borderColor: vegColor }]}>
-                <View style={[styles.vegDot, { backgroundColor: vegColor }]} />
-              </View>
-              <Text style={styles.vegLabel}>{item.isVeg ? 'Vegetarian' : 'Non-Vegetarian'}</Text>
-              {item.calories && (
-                <>
-                  <Text style={styles.dot}>·</Text>
-                  <Text style={styles.caloriesText}>{item.calories}</Text>
-                </>
-              )}
-              {item.isPopular && (
-                <View style={styles.bestsellerPill}>
-                  <Text style={styles.bestsellerText}>Bestseller</Text>
-                </View>
-              )}
+          {/* Bottom Floating Meta Pills */}
+          <View style={styles.heroBottomPills}>
+            <View style={styles.heroRatingPill}>
+              <SymbolView
+                name={{ ios: 'star.fill', android: 'star', web: 'star' }}
+                tintColor={DISH_COLORS.secondary}
+                size={15}
+              />
+              <Text style={styles.heroRatingText}>
+                {restaurant.rating.toFixed(1)} ({restaurant.reviewCount}+) ·{' '}
+                {restaurant.deliveryMinutes}–{restaurant.deliveryMinutes + 5} min
+              </Text>
             </View>
 
-            <View style={styles.titlePriceRow}>
-              <Text style={styles.dishName}>{item.name}</Text>
-              <Text style={styles.dishPrice}>${item.price.toFixed(2)}</Text>
-            </View>
-
-            <Pressable
-              accessibilityRole="button"
-              onPress={() =>
-                router.push({ pathname: '/restaurant/[id]', params: { id: restaurant.id } })
-              }>
-              <Text style={styles.restaurantLink}>From {restaurant.name} · View kitchen</Text>
-            </Pressable>
-
-            <Text style={styles.description}>{item.description}</Text>
-
-            {item.ingredients.length > 0 && (
-              <View style={styles.ingredientsBlock}>
-                <Text style={styles.subLabel}>KEY INGREDIENTS</Text>
-                <View style={styles.ingredientsWrap}>
-                  {item.ingredients.map((ingredient) => (
-                    <View key={ingredient} style={styles.ingredientChip}>
-                      <Text style={styles.ingredientText}>{ingredient}</Text>
-                    </View>
-                  ))}
-                </View>
+            {item.isPopular && (
+              <View style={styles.heroBestsellerPill}>
+                <SymbolView
+                  name={{
+                    ios: 'flame.fill',
+                    android: 'local_fire_department',
+                    web: 'local_fire_department',
+                  }}
+                  tintColor={DISH_COLORS.onSecondaryContainer}
+                  size={13}
+                />
+                <Text style={styles.heroBestsellerText}>Bestseller</Text>
               </View>
             )}
-          </Animated.View>
+          </View>
+        </View>
 
-          {item.customizations.map((group) => (
-            <View key={group.title} style={styles.optionCard}>
-              <View style={styles.optionHeader}>
-                <Text style={styles.optionTitle}>{group.title}</Text>
-                <View style={styles.requiredPill}>
-                  <Text style={styles.requiredText}>Required</Text>
+        {/* Overlapping Editorial Content Sheet */}
+        <View style={styles.sheetContainer}>
+          <View style={styles.page}>
+            {/* Dish Overview Bento Card */}
+            <Animated.View entering={FadeInDown.duration(280)} style={styles.overviewCard}>
+              <View style={styles.overviewTopRow}>
+                <View style={styles.dietaryGroup}>
+                  <View
+                    style={[
+                      styles.dietaryBadge,
+                      !item.isVeg && styles.dietaryBadgeNonVeg,
+                    ]}>
+                    <View
+                      style={[
+                        styles.dietaryDot,
+                        !item.isVeg && styles.dietaryDotNonVeg,
+                      ]}
+                    />
+                    <Text
+                      style={[
+                        styles.dietaryText,
+                        !item.isVeg && styles.dietaryTextNonVeg,
+                      ]}>
+                      {item.isVeg ? 'Vegetarian' : 'Non-Veg'}
+                    </Text>
+                  </View>
+                  {item.calories && <Text style={styles.caloriesText}>{item.calories}</Text>}
                 </View>
+
+                <Text style={styles.dishPrice}>${item.price.toFixed(2)}</Text>
               </View>
 
-              <View style={styles.optionList}>
-                {group.options.map((option) => {
-                  const selected = activeOption?.id === option.id;
-                  return (
-                    <Pressable
-                      key={option.id}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected }}
-                      onPress={() => setSelectedOption(option)}
-                      style={[styles.optionRow, selected && styles.optionRowSelected]}>
-                      <View style={styles.optionLeft}>
-                        <View style={[styles.radioOuter, selected && styles.radioOuterSelected]}>
-                          {selected && <View style={styles.radioInner} />}
-                        </View>
-                        <Text style={[styles.optionLabel, selected && styles.optionLabelSelected]}>
-                          {option.label}
-                        </Text>
+              <View style={styles.titleBlock}>
+                <Text style={styles.dishName}>{item.name}</Text>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() =>
+                    router.push({ pathname: '/restaurant/[id]', params: { id: restaurant.id } })
+                  }
+                  style={({ pressed }) => [styles.kitchenLinkRow, pressed && styles.pressed]}>
+                  <Text style={styles.restaurantLink}>From {restaurant.name} · View kitchen</Text>
+                  <SymbolView
+                    name={{ ios: 'arrow.right', android: 'arrow_forward', web: 'arrow_forward' }}
+                    tintColor={DISH_COLORS.primary}
+                    size={15}
+                  />
+                </Pressable>
+              </View>
+
+              <Text style={styles.description}>{item.description}</Text>
+
+              {item.ingredients.length > 0 && (
+                <View style={styles.ingredientsBlock}>
+                  <Text style={styles.subLabel}>KEY INGREDIENTS</Text>
+                  <View style={styles.ingredientsWrap}>
+                    {item.ingredients.map((ingredient) => (
+                      <View key={ingredient} style={styles.ingredientChip}>
+                        <Text style={styles.ingredientText}>{ingredient}</Text>
                       </View>
-                      <Text style={styles.optionPrice}>
-                        {option.extraPrice > 0 ? `+$${option.extraPrice.toFixed(2)}` : 'Included'}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </View>
-          ))}
+                    ))}
+                  </View>
+                </View>
+              )}
+            </Animated.View>
 
-          {item.addons.length > 0 && (
-            <View style={styles.optionCard}>
-              <View style={styles.optionHeader}>
-                <Text style={styles.optionTitle}>Add-ons & Extras</Text>
-                <Text style={styles.optionalText}>Optional</Text>
-              </View>
+            {/* Customization Option Cards */}
+            {item.customizations.map((group) => (
+              <Animated.View
+                key={group.title}
+                entering={FadeInDown.duration(280).delay(45)}
+                style={styles.optionCard}>
+                <View style={styles.optionHeader}>
+                  <Text style={styles.optionTitle}>{group.title}</Text>
+                  <View style={styles.requiredPill}>
+                    <Text style={styles.requiredText}>Required</Text>
+                  </View>
+                </View>
 
-              <View style={styles.optionList}>
-                {item.addons.map((addon) => {
-                  const checked = selectedAddons.some((a) => a.id === addon.id);
-                  return (
-                    <Pressable
-                      key={addon.id}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: checked }}
-                      onPress={() => toggleAddon(addon)}
-                      style={[styles.optionRow, checked && styles.optionRowSelected]}>
-                      <View style={styles.optionLeft}>
-                        <View style={[styles.checkbox, checked && styles.checkboxSelected]}>
-                          {checked && (
-                            <SymbolView
-                              name={{ ios: 'checkmark', android: 'check_circle', web: 'check_circle' }}
-                              tintColor={CraveColors.white}
-                              size={12}
-                            />
-                          )}
+                <View style={styles.optionList}>
+                  {group.options.map((option) => {
+                    const selected = activeOption?.id === option.id;
+                    return (
+                      <Pressable
+                        key={option.id}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected }}
+                        onPress={() => setSelectedOption(option)}
+                        style={({ pressed }) => [
+                          styles.optionRow,
+                          selected && styles.optionRowSelected,
+                          pressed && styles.pressed,
+                        ]}>
+                        <View style={styles.optionLeft}>
+                          <View style={[styles.radioOuter, selected && styles.radioOuterSelected]}>
+                            {selected && <View style={styles.radioInner} />}
+                          </View>
+                          <Text style={[styles.optionLabel, selected && styles.optionLabelSelected]}>
+                            {option.label}
+                          </Text>
                         </View>
-                        <Text style={[styles.optionLabel, checked && styles.optionLabelSelected]}>
-                          {addon.label}
+                        <Text
+                          style={[
+                            styles.optionPrice,
+                            option.extraPrice === 0 && styles.optionPriceIncluded,
+                          ]}>
+                          {option.extraPrice > 0
+                            ? `+$${option.extraPrice.toFixed(2)}`
+                            : 'Included'}
                         </Text>
-                      </View>
-                      <Text style={styles.optionPrice}>+${addon.price.toFixed(2)}</Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </View>
-          )}
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </Animated.View>
+            ))}
+
+            {/* Optional Add-ons Card */}
+            {item.addons.length > 0 && (
+              <Animated.View
+                entering={FadeInDown.duration(280).delay(75)}
+                style={styles.optionCard}>
+                <View style={styles.optionHeader}>
+                  <Text style={styles.optionTitle}>Add-ons & Extras</Text>
+                  <View style={styles.optionalPill}>
+                    <Text style={styles.optionalText}>Optional</Text>
+                  </View>
+                </View>
+
+                <View style={styles.optionList}>
+                  {item.addons.map((addon) => {
+                    const checked = selectedAddons.some((a) => a.id === addon.id);
+                    return (
+                      <Pressable
+                        key={addon.id}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: checked }}
+                        onPress={() => toggleAddon(addon)}
+                        style={({ pressed }) => [
+                          styles.optionRow,
+                          checked && styles.optionRowSelected,
+                          pressed && styles.pressed,
+                        ]}>
+                        <View style={styles.optionLeft}>
+                          <View style={[styles.checkbox, checked && styles.checkboxSelected]}>
+                            {checked && (
+                              <SymbolView
+                                name={{
+                                  ios: 'checkmark',
+                                  android: 'check',
+                                  web: 'check',
+                                }}
+                                tintColor={CraveColors.white}
+                                size={12}
+                              />
+                            )}
+                          </View>
+                          <Text style={[styles.optionLabel, checked && styles.optionLabelSelected]}>
+                            {addon.label}
+                          </Text>
+                        </View>
+                        <Text style={styles.optionPrice}>+${addon.price.toFixed(2)}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </Animated.View>
+            )}
+          </View>
         </View>
       </ScrollView>
 
+      {/* Sticky Frosted Bottom Action Bar */}
       <View style={[styles.footerBar, { paddingBottom: Math.max(insets.bottom, 16) }]}>
         <View style={styles.footerInner}>
           <View style={styles.qtyControl}>
@@ -265,11 +366,11 @@ export default function FoodDetailsScreen() {
               accessibilityRole="button"
               accessibilityLabel="Decrease quantity"
               onPress={() => setQuantity((q) => Math.max(1, q - 1))}
-              style={styles.qtyBtn}>
+              style={({ pressed }) => [styles.qtyBtn, pressed && styles.pressed]}>
               <SymbolView
                 name={{ ios: 'minus', android: 'remove', web: 'remove' }}
-                tintColor={CraveColors.ink}
-                size={15}
+                tintColor={DISH_COLORS.onSurface}
+                size={17}
               />
             </Pressable>
             <Text style={styles.qtyText}>{quantity}</Text>
@@ -277,21 +378,23 @@ export default function FoodDetailsScreen() {
               accessibilityRole="button"
               accessibilityLabel="Increase quantity"
               onPress={() => setQuantity((q) => q + 1)}
-              style={styles.qtyBtn}>
+              style={({ pressed }) => [styles.qtyBtn, pressed && styles.pressed]}>
               <SymbolView
                 name={{ ios: 'plus', android: 'add', web: 'add' }}
-                tintColor={CraveColors.ink}
-                size={15}
+                tintColor={DISH_COLORS.onSurface}
+                size={17}
               />
             </Pressable>
           </View>
 
-          <View style={styles.addBtnWrap}>
-            <PrimaryButton
-              label={`Add to Cart · $${lineTotal.toFixed(2)}`}
-              onPress={handleAddToCart}
-            />
-          </View>
+          <Pressable
+            accessibilityRole="button"
+            onPress={handleAddToCart}
+            style={({ pressed }) => [styles.primaryPillCta, pressed && styles.pressed]}>
+            <Text style={styles.primaryPillCtaText}>
+              Add to Cart · ${lineTotal.toFixed(2)}
+            </Text>
+          </Pressable>
         </View>
       </View>
     </View>
@@ -301,203 +404,301 @@ export default function FoodDetailsScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: CraveColors.background,
+    backgroundColor: DISH_COLORS.background,
+  },
+  notFoundWrap: {
+    flex: 1,
+    justifyContent: 'center',
+    padding: 24,
   },
   scrollView: {
     flex: 1,
   },
+
+  /* Hero */
   heroWrap: {
-    height: 270,
-    width: '100%',
+    height: 292,
     position: 'relative',
-    backgroundColor: CraveColors.greenPale,
+    backgroundColor: '#1B3A29',
   },
   heroImage: {
     width: '100%',
     height: '100%',
   },
   heroScrim: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(18, 30, 22, 0.18)',
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(24, 29, 25, 0.14)',
   },
   heroTopBar: {
     position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
+    maxWidth: 520,
+    alignSelf: 'center',
+    paddingHorizontal: 20,
+    paddingTop: 10,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 18,
-    paddingTop: 8,
+  },
+  heroCircleBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(255, 255, 255, 0.92)',
+    borderWidth: 1,
+    borderColor: 'rgba(190, 201, 191, 0.45)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#181D19',
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
   },
   heroRightActions: {
     flexDirection: 'row',
-    gap: 10,
-  },
-  heroCircleBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
     alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.94)',
+    gap: 8,
+  },
+  heroBottomPills: {
+    position: 'absolute',
+    bottom: 38,
+    left: 0,
+    right: 0,
+    maxWidth: 520,
+    alignSelf: 'center',
+    paddingHorizontal: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  heroRatingPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 255, 255, 0.95)',
+    shadowColor: '#181D19',
+    shadowOpacity: 0.1,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
+  },
+  heroRatingText: {
+    color: DISH_COLORS.onSurface,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  heroBestsellerPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: DISH_COLORS.secondaryContainer,
+    shadowColor: '#181D19',
+    shadowOpacity: 0.1,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
+  },
+  heroBestsellerText: {
+    color: DISH_COLORS.onSecondaryContainer,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+
+  /* Overlapping Editorial Sheet */
+  sheetContainer: {
+    marginTop: -24,
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
+    backgroundColor: DISH_COLORS.background,
+    paddingTop: 18,
   },
   page: {
     width: '100%',
-    maxWidth: 620,
+    maxWidth: 520,
     alignSelf: 'center',
     paddingHorizontal: 20,
-    gap: 14,
+    gap: 16,
   },
-  mainCard: {
-    marginTop: -24,
-    backgroundColor: CraveColors.white,
-    borderRadius: 22,
-    padding: 18,
+
+  /* Overview Bento Card */
+  overviewCard: {
+    borderRadius: 24,
+    backgroundColor: DISH_COLORS.surfaceLowest,
     borderWidth: 1,
-    borderColor: CraveColors.border,
-    shadowColor: '#1B3425',
-    shadowOpacity: 0.07,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 5 },
-    elevation: 3,
+    borderColor: DISH_COLORS.outlineBorder,
+    padding: 16,
+    gap: 12,
+    shadowColor: '#181D19',
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 1,
   },
-  metaTopRow: {
+  overviewTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
-    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    gap: 8,
   },
-  vegBox: {
-    width: 14,
-    height: 14,
-    borderRadius: 3,
-    borderWidth: 1.4,
+  dietaryGroup: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 8,
   },
-  vegDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+  dietaryBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 999,
+    backgroundColor: DISH_COLORS.primarySoft,
   },
-  vegLabel: {
-    color: CraveColors.inkSecondary,
-    fontSize: 11.5,
+  dietaryBadgeNonVeg: {
+    backgroundColor: '#FDE9E6',
+  },
+  dietaryDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    backgroundColor: DISH_COLORS.primary,
+  },
+  dietaryDotNonVeg: {
+    backgroundColor: CraveColors.nonVegRed,
+  },
+  dietaryText: {
+    color: DISH_COLORS.primary,
+    fontSize: 11,
     fontWeight: '700',
   },
-  dot: {
-    color: '#B8BDB9',
-    fontSize: 12,
+  dietaryTextNonVeg: {
+    color: CraveColors.nonVegRed,
   },
   caloriesText: {
-    color: CraveColors.muted,
-    fontSize: 11.5,
+    color: DISH_COLORS.onSurfaceVariant,
+    fontSize: 12,
   },
-  bestsellerPill: {
-    marginLeft: 'auto',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 7,
-    backgroundColor: CraveColors.greenPale,
+  dishPrice: {
+    color: DISH_COLORS.primary,
+    fontSize: 20,
+    fontWeight: '800',
+    letterSpacing: -0.2,
   },
-  bestsellerText: {
-    color: CraveColors.green,
-    fontSize: 10.5,
-    fontWeight: '700',
-  },
-  titlePriceRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 12,
-    marginTop: 10,
+  titleBlock: {
+    gap: 4,
   },
   dishName: {
-    flex: 1,
-    color: CraveColors.ink,
-    fontSize: 21,
+    color: DISH_COLORS.onSurface,
+    fontSize: 24,
+    lineHeight: 30,
     fontWeight: '800',
     letterSpacing: -0.3,
   },
-  dishPrice: {
-    color: CraveColors.green,
-    fontSize: 19,
-    fontWeight: '800',
+  kitchenLinkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    alignSelf: 'flex-start',
   },
   restaurantLink: {
-    color: CraveColors.green,
-    fontSize: 12.5,
-    fontWeight: '700',
-    marginTop: 4,
+    color: DISH_COLORS.primary,
+    fontSize: 14,
+    fontWeight: '600',
   },
   description: {
-    color: CraveColors.inkSecondary,
-    fontSize: 13.5,
+    color: DISH_COLORS.onSurfaceVariant,
+    fontSize: 14,
     lineHeight: 20,
-    marginTop: 12,
   },
   ingredientsBlock: {
-    marginTop: 16,
+    gap: 8,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: DISH_COLORS.divider,
   },
   subLabel: {
-    color: CraveColors.muted,
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.4,
-    marginBottom: 8,
+    color: DISH_COLORS.onSurfaceVariant,
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.7,
   },
   ingredientsWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 7,
+    gap: 8,
   },
   ingredientChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 9,
-    backgroundColor: CraveColors.background,
-    borderWidth: 1,
-    borderColor: CraveColors.border,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: DISH_COLORS.surfaceLow,
   },
   ingredientText: {
-    color: CraveColors.inkSecondary,
-    fontSize: 11.5,
+    color: DISH_COLORS.onSurface,
+    fontSize: 12,
     fontWeight: '600',
   },
+
+  /* Option Cards */
   optionCard: {
-    backgroundColor: CraveColors.white,
-    borderRadius: 18,
-    padding: 16,
+    borderRadius: 24,
+    backgroundColor: DISH_COLORS.surfaceLowest,
     borderWidth: 1,
-    borderColor: CraveColors.border,
+    borderColor: DISH_COLORS.outlineBorder,
+    padding: 16,
+    gap: 12,
+    shadowColor: '#181D19',
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 1,
   },
   optionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 12,
+    gap: 8,
   },
   optionTitle: {
-    color: CraveColors.ink,
-    fontSize: 15.5,
-    fontWeight: '800',
+    color: DISH_COLORS.onSurface,
+    fontSize: 18,
+    fontWeight: '700',
+    letterSpacing: -0.1,
   },
   requiredPill: {
-    paddingHorizontal: 8,
+    paddingHorizontal: 9,
     paddingVertical: 3,
-    borderRadius: 7,
-    backgroundColor: CraveColors.greenPale,
+    borderRadius: 999,
+    backgroundColor: DISH_COLORS.primarySoft,
   },
   requiredText: {
-    color: CraveColors.green,
-    fontSize: 10.5,
+    color: DISH_COLORS.primary,
+    fontSize: 11,
     fontWeight: '700',
   },
+  optionalPill: {
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 999,
+    backgroundColor: DISH_COLORS.surfaceLow,
+  },
   optionalText: {
-    color: CraveColors.muted,
-    fontSize: 11.5,
+    color: DISH_COLORS.onSurfaceVariant,
+    fontSize: 11,
     fontWeight: '600',
   },
   optionList: {
@@ -507,85 +708,93 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingVertical: 11,
-    borderRadius: 12,
-    backgroundColor: CraveColors.background,
+    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: CraveColors.border,
-    gap: 10,
+    borderColor: DISH_COLORS.outlineBorder,
+    backgroundColor: DISH_COLORS.surfaceLowest,
   },
   optionRowSelected: {
-    backgroundColor: CraveColors.greenPale,
-    borderColor: CraveColors.green,
+    borderWidth: 2,
+    borderColor: DISH_COLORS.primary,
+    backgroundColor: 'rgba(193, 255, 212, 0.28)',
+    paddingHorizontal: 13,
+    paddingVertical: 12,
   },
   optionLeft: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    flex: 1,
+    gap: 11,
   },
   radioOuter: {
-    width: 19,
-    height: 19,
+    width: 20,
+    height: 20,
     borderRadius: 10,
     borderWidth: 2,
-    borderColor: '#C5CEC8',
+    borderColor: '#6F7A70',
     alignItems: 'center',
     justifyContent: 'center',
   },
   radioOuterSelected: {
-    borderColor: CraveColors.green,
+    borderColor: DISH_COLORS.primary,
   },
   radioInner: {
-    width: 9,
-    height: 9,
+    width: 10,
+    height: 10,
     borderRadius: 5,
-    backgroundColor: CraveColors.green,
+    backgroundColor: DISH_COLORS.primary,
   },
   checkbox: {
-    width: 19,
-    height: 19,
+    width: 20,
+    height: 20,
     borderRadius: 6,
-    borderWidth: 1.8,
-    borderColor: '#C5CEC8',
+    borderWidth: 1.5,
+    borderColor: '#6F7A70',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: CraveColors.white,
+    backgroundColor: DISH_COLORS.surfaceLowest,
   },
   checkboxSelected: {
-    borderColor: CraveColors.green,
-    backgroundColor: CraveColors.green,
+    borderColor: DISH_COLORS.primary,
+    backgroundColor: DISH_COLORS.primary,
   },
   optionLabel: {
-    color: CraveColors.ink,
-    fontSize: 13,
-    fontWeight: '600',
     flex: 1,
+    color: DISH_COLORS.onSurface,
+    fontSize: 15,
+    fontWeight: '600',
   },
   optionLabelSelected: {
-    fontWeight: '700',
-    color: CraveColors.greenDark,
+    color: DISH_COLORS.onSurface,
   },
   optionPrice: {
-    color: CraveColors.inkSecondary,
-    fontSize: 12,
-    fontWeight: '700',
+    color: DISH_COLORS.onSurfaceVariant,
+    fontSize: 12.5,
+    fontWeight: '600',
   },
+  optionPriceIncluded: {
+    color: DISH_COLORS.primary,
+  },
+
+  /* Sticky Frosted Footer */
   footerBar: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
+    borderTopWidth: 1,
+    borderTopColor: DISH_COLORS.outlineBorder,
+    backgroundColor: 'rgba(255, 255, 255, 0.96)',
     paddingHorizontal: 20,
     paddingTop: 12,
-    backgroundColor: CraveColors.white,
-    borderTopWidth: 1,
-    borderTopColor: CraveColors.border,
+    shadowColor: '#181D19',
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: -3 },
+    elevation: 6,
   },
   footerInner: {
-    maxWidth: 580,
     width: '100%',
+    maxWidth: 520,
     alignSelf: 'center',
     flexDirection: 'row',
     alignItems: 'center',
@@ -594,36 +803,49 @@ const styles = StyleSheet.create({
   qtyControl: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: 52,
-    paddingHorizontal: 10,
-    borderRadius: 15,
-    backgroundColor: CraveColors.background,
+    gap: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: DISH_COLORS.surfaceLow,
     borderWidth: 1,
-    borderColor: CraveColors.border,
-    gap: 12,
+    borderColor: DISH_COLORS.outlineBorder,
   },
   qtyBtn: {
-    width: 28,
-    height: 28,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: DISH_COLORS.surfaceLowest,
     alignItems: 'center',
     justifyContent: 'center',
   },
   qtyText: {
-    color: CraveColors.ink,
-    fontSize: 15,
-    fontWeight: '800',
-    minWidth: 16,
+    color: DISH_COLORS.onSurface,
+    fontSize: 16,
+    fontWeight: '700',
+    minWidth: 20,
     textAlign: 'center',
   },
-  addBtnWrap: {
+  primaryPillCta: {
     flex: 1,
-  },
-  notFoundWrap: {
-    flex: 1,
+    minHeight: 48,
+    paddingHorizontal: 18,
+    borderRadius: 999,
+    backgroundColor: DISH_COLORS.primary,
+    alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 20,
+    shadowColor: '#003820',
+    shadowOpacity: 0.14,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
+  },
+  primaryPillCtaText: {
+    color: CraveColors.white,
+    fontSize: 14.5,
+    fontWeight: '700',
   },
   pressed: {
-    opacity: 0.84,
+    opacity: 0.82,
   },
 });
