@@ -61,24 +61,28 @@ const HOME_COLORS = {
 const CATEGORY_OPTIONS: {
   id: 'All' | RestaurantCategory;
   label: string;
-  iosIcon?: NonNullable<PlatformSymbol['ios']>;
-  androidIcon?: NonNullable<PlatformSymbol['android']>;
+  imageUrl?: string;
 }[] = [
   { id: 'All', label: 'All' },
-  { id: 'Pizza', label: 'Pizza', iosIcon: 'flame.fill', androidIcon: 'local_pizza' },
+  {
+    id: 'Pizza',
+    label: 'Pizza',
+    imageUrl: restaurants.find((r) => r.category === 'Pizza')?.menu[0]?.imageUrl,
+  },
   {
     id: 'Burgers',
     label: 'Burgers',
-    iosIcon: 'takeoutbag.and.cup.and.straw.fill',
-    androidIcon: 'lunch_dining',
+    imageUrl: restaurants.find((r) => r.category === 'Burgers')?.menu[0]?.imageUrl,
   },
-  { id: 'Indian', label: 'Indian', iosIcon: 'fork.knife', androidIcon: 'ramen_dining' },
-  { id: 'Healthy', label: 'Healthy', iosIcon: 'leaf.fill', androidIcon: 'eco' },
   {
-    id: 'Desserts',
-    label: 'Desserts',
-    iosIcon: 'birthday.cake.fill',
-    androidIcon: 'icecream',
+    id: 'Indian',
+    label: 'Indian',
+    imageUrl: restaurants.find((r) => r.category === 'Indian')?.menu[0]?.imageUrl,
+  },
+  {
+    id: 'Healthy',
+    label: 'Healthy',
+    imageUrl: restaurants.find((r) => r.category === 'Healthy')?.menu[0]?.imageUrl,
   },
 ];
 
@@ -366,7 +370,7 @@ export default function HomeScreen() {
               {isRefreshing ? (
                 <HomeRefreshLoader />
               ) : (
-              <View style={styles.categoryPillGrid}>
+              <View style={styles.categoryTileGrid} accessibilityRole="tablist">
                 {CATEGORY_OPTIONS.map((option) => {
                   const selected = option.id === category;
                   return (
@@ -376,22 +380,36 @@ export default function HomeScreen() {
                       accessibilityState={{ selected }}
                       onPress={() => setCategory(option.id)}
                       style={({ pressed }) => [
-                        styles.catPill,
-                        selected && styles.catPillSelected,
+                        styles.catTile,
+                        selected && styles.catTileSelected,
                         pressed && styles.pressed,
                       ]}>
-                      {option.iosIcon && option.androidIcon && (
-                        <SymbolView
-                          name={{
-                            ios: option.iosIcon,
-                            android: option.androidIcon,
-                            web: option.androidIcon,
-                          }}
-                          tintColor={selected ? CraveColors.white : HOME_COLORS.primary}
-                          size={16}
-                        />
+                      {option.imageUrl ? (
+                        <View style={styles.catTileImgWrap}>
+                          <Image
+                            source={option.imageUrl}
+                            style={styles.catTileImg}
+                            contentFit="cover"
+                            transition={200}
+                            accessibilityLabel={option.label}
+                          />
+                        </View>
+                      ) : (
+                        <View
+                          style={[
+                            styles.catTileIconCircle,
+                            selected && styles.catTileIconCircleSelected,
+                          ]}>
+                          <SymbolView
+                            name={{ ios: 'fork.knife', android: 'restaurant_menu', web: 'restaurant_menu' }}
+                            tintColor={selected ? CraveColors.white : HOME_COLORS.primary}
+                            size={19}
+                          />
+                        </View>
                       )}
-                      <Text style={[styles.catPillText, selected && styles.catPillTextSelected]}>
+                      <Text
+                        numberOfLines={1}
+                        style={[styles.catTileText, selected && styles.catTileTextSelected]}>
                         {option.label}
                       </Text>
                     </Pressable>
@@ -549,6 +567,11 @@ export default function HomeScreen() {
                                 transition={220}
                                 accessibilityLabel={item.name}
                               />
+                              {item.isPopular && (
+                                <View style={styles.dishBestsellerBadge}>
+                                  <Text style={styles.dishBestsellerText}>Bestseller</Text>
+                                </View>
+                              )}
                               <Pressable
                                 accessibilityRole="button"
                                 accessibilityLabel={
@@ -596,7 +619,7 @@ export default function HomeScreen() {
                                   {item.name}
                                 </Text>
                                 <Text style={styles.dishMeta} numberOfLines={1}>
-                                  {restaurant.name} · {restaurant.deliveryMinutes}m
+                                  {restaurant.name} · {item.calories ?? `${restaurant.deliveryMinutes}m`}
                                 </Text>
                               </View>
 
@@ -616,7 +639,7 @@ export default function HomeScreen() {
                                     ]}>
                                     <SymbolView
                                       name={{ ios: 'plus', android: 'add', web: 'add' }}
-                                      tintColor={CraveColors.white}
+                                      tintColor={HOME_COLORS.primary}
                                       size={18}
                                     />
                                   </Pressable>
@@ -869,7 +892,7 @@ const styles = StyleSheet.create({
   },
   page: {
     width: '100%',
-    maxWidth: 520,
+    maxWidth: 672,
     alignSelf: 'center',
     paddingHorizontal: 20,
     gap: 16,
@@ -1036,33 +1059,61 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     fontWeight: '600',
   },
-  categoryPillGrid: {
+  categoryTileGrid: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    alignItems: 'stretch',
     gap: 8,
   },
-  catPill: {
-    flexDirection: 'row',
+  catTile: {
+    flex: 1,
+    minWidth: 0,
     alignItems: 'center',
-    gap: 5,
-    minHeight: 40,
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 999,
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    paddingHorizontal: 4,
+    borderRadius: 20,
     backgroundColor: HOME_COLORS.surfaceLowest,
     borderWidth: 1,
     borderColor: HOME_COLORS.outlineBorder,
+    shadowColor: '#181D19',
+    shadowOpacity: 0.04,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 1,
   },
-  catPillSelected: {
+  catTileSelected: {
     backgroundColor: HOME_COLORS.primary,
     borderColor: HOME_COLORS.primary,
   },
-  catPillText: {
+  catTileIconCircle: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: HOME_COLORS.surfaceLow,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  catTileIconCircleSelected: {
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+  },
+  catTileImgWrap: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    overflow: 'hidden',
+    backgroundColor: HOME_COLORS.surfaceLow,
+  },
+  catTileImg: {
+    width: 42,
+    height: 42,
+  },
+  catTileText: {
     color: HOME_COLORS.onSurface,
-    fontSize: 13.5,
+    fontSize: 11,
     fontWeight: '600',
   },
-  catPillTextSelected: {
+  catTileTextSelected: {
     color: CraveColors.white,
   },
 
@@ -1287,6 +1338,25 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
+  dishBestsellerBadge: {
+    position: 'absolute',
+    top: 10,
+    left: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    backgroundColor: HOME_COLORS.primarySoft,
+    shadowColor: '#000',
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 1,
+  },
+  dishBestsellerText: {
+    color: HOME_COLORS.primary,
+    fontSize: 10.5,
+    fontWeight: '700',
+  },
   dishFavBtn: {
     position: 'absolute',
     top: 10,
@@ -1358,7 +1428,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: HOME_COLORS.primary,
+    backgroundColor: HOME_COLORS.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
