@@ -1388,7 +1388,7 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: HOME_COLORS.primary95,
+    backgroundColor: HOME_COLORS.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
