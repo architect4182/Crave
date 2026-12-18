@@ -2,11 +2,12 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
-import { type ComponentRef, useMemo, useRef, useState } from 'react';
+import { type ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Modal,
   Platform,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Switch,
@@ -14,11 +15,19 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from 'react-native-reanimated';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CartButton } from '@/components/crave/cart-button';
 import { EmptyState } from '@/components/crave/empty-state';
+import { HomeRefreshLoader } from '@/components/crave/home-refresh-loader';
 import { RestaurantCard } from '@/components/crave/restaurant-card';
 import { TabScreenTransition } from '@/components/crave/tab-screen-transition';
 import { CraveColors } from '@/constants/crave';
@@ -73,6 +82,8 @@ const CATEGORY_OPTIONS: {
   },
 ];
 
+let hasDoneInitialHomeRefresh = false;
+
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const {
@@ -98,7 +109,52 @@ export default function HomeScreen() {
   const [sort, setSort] = useState<RestaurantSort>('recommended');
   const [freeDeliveryOnly, setFreeDeliveryOnly] = useState(false);
   const [restaurantsOffset, setRestaurantsOffset] = useState(0);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const refreshTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const refreshRotation = useSharedValue(0);
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+
+  useEffect(() => {
+    if (!hasDoneInitialHomeRefresh) {
+      hasDoneInitialHomeRefresh = true;
+      setIsRefreshing(true);
+      refreshTimeoutRef.current = setTimeout(() => {
+        setIsRefreshing(false);
+      }, 4300);
+    }
+    return () => {
+      if (refreshTimeoutRef.current) {
+        clearTimeout(refreshTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (isRefreshing) {
+      refreshRotation.value = 0;
+      refreshRotation.value = withRepeat(
+        withTiming(360, { duration: 750, easing: Easing.linear }),
+        -1,
+        false
+      );
+    } else {
+      refreshRotation.value = withTiming(0, { duration: 180 });
+    }
+  }, [isRefreshing, refreshRotation]);
+
+  const refreshIconStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${refreshRotation.value}deg` }],
+  }));
+
+  function handleRefresh() {
+    if (refreshTimeoutRef.current) {
+      clearTimeout(refreshTimeoutRef.current);
+    }
+    setIsRefreshing(true);
+    refreshTimeoutRef.current = setTimeout(() => {
+      setIsRefreshing(false);
+    }, 950);
+  }
 
   const firstName = profile.name.trim().split(' ')[0] || 'Alex';
   const normalizedQuery = query.trim().toLocaleLowerCase();
@@ -169,7 +225,15 @@ export default function HomeScreen() {
           style={styles.scrollView}
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled">
+          keyboardShouldPersistTaps="handled"
+          refreshControl={
+            <RefreshControl
+              refreshing={isRefreshing}
+              onRefresh={handleRefresh}
+              tintColor={HOME_COLORS.primary}
+              colors={[HOME_COLORS.primary]}
+            />
+          }>
           <View style={styles.page}>
             {/* Top Delivery Bar */}
             <View style={styles.topBar}>
@@ -431,13 +495,33 @@ export default function HomeScreen() {
                   <Text style={styles.dishesTitle}>Recommended dishes</Text>
                   <Text style={styles.sectionCaption}>Chef picks & local favourites</Text>
                 </View>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => router.push('/favourites')}
-                  hitSlop={6}>
-                  <Text style={styles.seeAllLink}>Favourites</Text>
-                </Pressable>
+                <View style={styles.sectionActions}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Refresh home feed"
+                    onPress={handleRefresh}
+                    hitSlop={6}
+                    style={({ pressed }) => [styles.refreshIconBtn, pressed && styles.pressed]}>
+                    <Animated.View style={refreshIconStyle}>
+                      <SymbolView
+                        name={{ ios: 'arrow.clockwise', android: 'refresh', web: 'refresh' }}
+                        tintColor={HOME_COLORS.primary}
+                        size={14}
+                      />
+                    </Animated.View>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => router.push('/favourites')}
+                    hitSlop={6}>
+                    <Text style={styles.seeAllLink}>Favourites</Text>
+                  </Pressable>
+                </View>
               </View>
+
+              {isRefreshing ? (
+                <HomeRefreshLoader />
+              ) : (
 
               {dishPairs.length > 0 ? (
                 <View style={styles.dishGrid}>
@@ -580,8 +664,10 @@ export default function HomeScreen() {
                 </View>
               ) : null}
             </View>
+              )}
 
             {/* Popular Restaurants */}
+            {!isRefreshing && (
             <View
               onLayout={(event) => setRestaurantsOffset(event.nativeEvent.layout.y)}
               style={styles.sectionBlock}>
@@ -630,6 +716,7 @@ export default function HomeScreen() {
                 </View>
               )}
             </View>
+            )}
           </View>
         </ScrollView>
 
@@ -1295,6 +1382,19 @@ const styles = StyleSheet.create({
   },
 
   /* Popular Near You */
+  sectionActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  refreshIconBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: HOME_COLORS.primary95,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   restaurantList: {
     gap: 12,
   },

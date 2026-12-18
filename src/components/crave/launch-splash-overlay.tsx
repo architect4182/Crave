@@ -27,7 +27,6 @@ const LAUNCH_DURATION_MS = 3000;
 export function LaunchSplashOverlay() {
   const insets = useSafeAreaInsets();
   const [dismissed, setDismissed] = useState(false);
-  const [countdownText, setCountdownText] = useState('3.0s');
   const [trackWidth, setTrackWidth] = useState(280);
 
   const containerOpacity = useSharedValue(1);
@@ -113,22 +112,8 @@ export function LaunchSplashOverlay() {
       })
       .catch(() => {});
 
-    const startedAt = Date.now();
-    const intervalId = setInterval(() => {
-      if (!mounted) return;
-      const elapsed = Date.now() - startedAt;
-      const remaining = Math.max(0, (LAUNCH_DURATION_MS - elapsed) / 1000);
-      if (remaining <= 0.04) {
-        setCountdownText('Ready');
-        clearInterval(intervalId);
-      } else {
-        setCountdownText(`${remaining.toFixed(1)}s`);
-      }
-    }, 100);
-
     const fadeTimer = setTimeout(() => {
       if (!mounted) return;
-      setCountdownText('Ready');
       containerOpacity.value = withTiming(0, {
         duration: 320,
         easing: Easing.out(Easing.cubic),
@@ -142,7 +127,6 @@ export function LaunchSplashOverlay() {
 
     return () => {
       mounted = false;
-      clearInterval(intervalId);
       clearTimeout(fadeTimer);
       clearTimeout(dismissTimer);
     };
@@ -248,10 +232,7 @@ export function LaunchSplashOverlay() {
           />
         </View>
 
-        <View style={styles.footerMetaRow}>
-          <Text style={styles.preparingText}>Preparing your neighbourhood</Text>
-          <Text style={styles.countdownText}>{countdownText}</Text>
-        </View>
+        <Text style={styles.preparingText}>Preparing your neighbourhood</Text>
       </View>
     </Animated.View>
   );
@@ -353,21 +334,10 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     backgroundColor: LAUNCH_COLORS.inversePrimary,
   },
-  footerMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
   preparingText: {
-    color: LAUNCH_COLORS.onPrimaryContainer,
-    fontSize: 11.5,
-    fontWeight: '600',
-  },
-  countdownText: {
     color: LAUNCH_COLORS.onPrimaryContainer,
     fontSize: 12,
     fontWeight: '600',
-    fontVariant: ['tabular-nums'],
+    textAlign: 'center',
   },
 });
